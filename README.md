@@ -14,6 +14,7 @@ A Python library, a command-line tool and a web-based label editor for the **Nii
 | 🖥️ **[Label Studio web tool](docs/webtool.md)** | browser editor with emoji, live date/time fields, images, saved labels, roll status |
 | 🔬 **[Protocol & reverse engineering](docs/protocol.md)** | how it was worked out, packet format, commands, print sequence, cloud lookup |
 | 🛠️ **[Troubleshooting](docs/troubleshooting.md)** | beeping, "not found", cut-off edges, … |
+| 🎞️ **[Presentation (PDF)](docs/presentation.pdf)** | 19 slides: how we got control of the device, and what was built ([HTML version](docs/presentation.html), open locally; arrow keys to navigate) |
 
 ## Quick start
 
@@ -75,6 +76,8 @@ ble_printer/
     ├── python-library.md   # library & CLI guide
     ├── webtool.md          # web tool guide
     ├── troubleshooting.md
+    ├── presentation.html   # slide deck (open in a browser, ← → to navigate)
+    ├── presentation.pdf    # same deck as PDF (viewable on GitHub)
     └── images/             # screenshots, diagrams, test-label renders, device photo
 ```
 

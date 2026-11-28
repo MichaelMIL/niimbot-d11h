@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taking Control of the D11_H</title>
+<style>
+:root {
+  --ink: #1d1d1b; --muted: #6d6c66; --faint: #a3a29b; --paper: #ffffff; --bg: #e9e8e3;
+  --accent: #2f6fde; --accent-soft: #eef3fc; --green: #2e8b57; --green-soft: #edf7f1;
+  --amber: #b7791f; --amber-soft: #fff8ec; --red: #c8372d; --red-soft: #fdf0ef; --violet: #7a4fd0;
+  --line: #e3e2dd; --code-bg: #f6f6f3;
+  --mono: ui-monospace, "DejaVu Sans Mono", "SFMono-Regular", Menlo, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+#deck { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.slide {
+  position: absolute; width: 1280px; height: 720px; background: var(--paper); padding: 56px 72px 48px;
+  display: none; flex-direction: column; transform-origin: center center; box-shadow: 0 10px 40px rgba(0,0,0,.18); border-radius: 6px; overflow: hidden;
+}
+.slide.active { display: flex; }
+.kicker { font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
+h1 { font-size: 64px; line-height: 1.05; margin: 0; letter-spacing: -.02em; }
+h2 { font-size: 40px; line-height: 1.12; margin: 0 0 26px; letter-spacing: -.015em; }
+p, li { font-size: 22px; line-height: 1.45; }
+p { margin: 0 0 14px; }
+ul { margin: 0; padding-left: 26px; } li { margin: 0 0 10px; } li::marker { color: var(--accent); }
+.muted { color: var(--muted); } .small { font-size: 17px; } .tiny { font-size: 14px; color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: .88em; background: var(--code-bg); padding: 1px 6px; border-radius: 4px; }
+pre { font-family: var(--mono); font-size: 17px; line-height: 1.5; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin: 0; white-space: pre; overflow: hidden; }
+pre .c { color: var(--faint); } pre .k { color: var(--violet); } pre .s { color: var(--green); } pre .h { color: var(--accent); font-weight: 700; }
+.grid { display: grid; gap: 32px; flex: 1; min-height: 0; }
+.g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g-6-4 { grid-template-columns: 1.5fr 1fr; } .g-4-6 { grid-template-columns: 1fr 1.5fr; }
+.center { display: flex; align-items: center; justify-content: center; }
+.fill { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+img { max-width: 100%; max-height: 100%; display: block; }
+.shot { border-radius: 10px; box-shadow: 0 2px 14px rgba(0,0,0,.14); border: 1px solid var(--line); }
+table { border-collapse: collapse; width: 100%; font-size: 19px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+td.mono, td code { font-family: var(--mono); font-size: 16px; }
+td.mono { background: none; padding: 9px 12px; border-radius: 0; }
+.card { border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; background: #fcfcfa; }
+.card h3 { margin: 0 0 10px; font-size: 22px; }
+.card p { font-size: 19px; margin: 0 0 8px; }
+.card.blue { background: var(--accent-soft); border-color: #c9d8f6; } .card.green { background: var(--green-soft); border-color: #cbe6d6; }
+.card.amber { background: var(--amber-soft); border-color: #f0dcb4; } .card.red { background: var(--red-soft); border-color: #f2cdc9; }
+.tag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px; border-radius: 99px; margin-bottom: 10px; }
+.tag.red { background: var(--red-soft); color: var(--red); } .tag.green { background: var(--green-soft); color: var(--green); } .tag.amber { background: var(--amber-soft); color: var(--amber); } .tag.blue { background: var(--accent-soft); color: var(--accent); }
+.big-num { font-size: 56px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.step { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 18px; }
+.step b.n { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.step p { margin: 3px 0 0; font-size: 20px; }
+.footer { position: absolute; left: 72px; right: 72px; bottom: 20px; display: flex; justify-content: space-between; font-size: 13px; color: var(--faint); }
+.title-slide { background: linear-gradient(135deg, #ffffff 0%, #f1f4fb 100%); }
+.title-slide .grid { align-items: center; }
+.arrow { color: var(--accent); font-weight: 700; }
+.quote { font-size: 26px; line-height: 1.4; border-left: 4px solid var(--accent); padding-left: 20px; color: var(--ink); }
+#progress { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--accent); transition: width .2s; z-index: 5; }
+#counter { position: fixed; right: 16px; bottom: 12px; font-size: 13px; color: var(--muted); z-index: 5; font-variant-numeric: tabular-nums; }
+#help { position: fixed; left: 16px; bottom: 12px; font-size: 13px; color: var(--muted); z-index: 5; transition: opacity .6s; }
+#help.gone { opacity: 0; }
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  html, body { background: #fff; height: auto; }
+  #deck { position: static; display: block; }
+  .slide { display: flex !important; position: relative; transform: none !important; box-shadow: none; border-radius: 0; page-break-after: always; break-after: page; }
+  #progress, #counter, #help { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="deck">
+
+<!-- 1 -->
+<section class="slide title-slide">
+  <div class="grid g-6-4">
+    <div>
+      <p class="kicker">niimbot-d11h</p>
+      <h1>Taking control of the Niimbot D11_H</h1>
+      <p style="font-size:26px; margin-top:22px" class="muted">How we reverse-engineered a Bluetooth LE label printer and built a Python library, a CLI and a web label editor for it.</p>
+      <p class="small muted" style="margin-top:34px">github.com/MichaelMIL/niimbot-d11h</p>
+    </div>
+    <div class="center"><img src="images/device-d11h.png" style="max-height:440px" alt="Niimbot D11 printer"></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <p class="kicker">The starting point</p>
+  <h2>A printer that only talks to a phone app</h2>
+  <div class="grid g2">
+    <div>
+      <ul>
+        <li>Pocket thermal label printer, <b>300 dpi</b>, 12–15 mm labels</li>
+        <li>Official control: the Niimbot phone app plus a cloud account</li>
+        <li>No public SDK, no protocol documentation</li>
+        <li>Already visible to the Linux PC as <code>D11_H-I303010746</code></li>
+      </ul>
+    </div>
+    <div class="card blue">
+      <h3>The goal</h3>
+      <p>Print from this PC with a <b>Pythonic interface</b>:</p>
+      <pre style="margin-top:12px; font-size:18px"><span class="k">with</span> Printer() <span class="k">as</span> p:
+    p.print_text(<span class="s">"Hello"</span>)</pre>
+      <p style="margin-top:14px">…then a label editor anyone can use.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <p class="kicker">Roadmap</p>
+  <h2>From "it's paired" to full control in 8 steps</h2>
+  <div class="grid g2">
+    <div>
+      <div class="step"><b class="n">1</b><div><b>Find the device</b><p class="muted">two radios, one name</p></div></div>
+      <div class="step"><b class="n">2</b><div><b>Map the GATT table</b><p class="muted">one service, one characteristic</p></div></div>
+      <div class="step"><b class="n">3</b><div><b>Probe read-only</b><p class="muted">decode every reply first</p></div></div>
+      <div class="step"><b class="n">4</b><div><b>First print</b><p class="muted">fix the response codes</p></div></div>
+    </div>
+    <div>
+      <div class="step"><b class="n">5</b><div><b>Calibrate on paper</b><p class="muted">rotation, printable area</p></div></div>
+      <div class="step"><b class="n">6</b><div><b>Beat the Bluetooth gotchas</b><p class="muted">bond, twin, bare adverts</p></div></div>
+      <div class="step"><b class="n">7</b><div><b>Know the labels</b><p class="muted">RFID tag plus cloud lookup</p></div></div>
+      <div class="step"><b class="n">8</b><div><b>Build the tools</b><p class="muted">library, CLI, Label Studio</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <p class="kicker">Step 1 · Find the device</p>
+  <h2>One printer, two Bluetooth identities</h2>
+  <table style="margin-bottom:26px">
+    <tr><th>Address</th><th>Radio</th><th>Advertises</th></tr>
+    <tr><td class="mono">0C:80:18:46:07:01</td><td>Classic BR/EDR · class "printer"</td><td>SDP, RFCOMM, <b>Serial Port 0x1101</b></td></tr>
+    <tr><td class="mono">CC:80:18:01:07:46</td><td><b>Bluetooth Low Energy</b></td><td>GAP, GATT, <b>vendor <code>e7810a71-…</code></b></td></tr>
+  </table>
+  <div class="grid g2" style="flex:none">
+    <pre><span class="c">$ bluetoothctl devices</span>
+Device 0C:80:18:46:07:01 D11_H-I303010746
+Device CC:80:18:01:07:46 D11_H-I303010746</pre>
+    <div>
+      <p>The <b>BLE side</b> is what the app uses.</p>
+      <p class="muted small">Later confirmed by the printer itself: info key 13 returns <code>0C 80 18 46 07 01</code>, the classic twin's address.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <p class="kicker">Step 2 · Map the GATT table</p>
+  <h2>Everything goes through a single characteristic</h2>
+  <div class="grid g-6-4">
+    <pre><span class="c">$ busctl tree org.bluez | grep CC_80</span>
+…/dev_CC_80_18_01_07_46/service0008/char0009
+
+<span class="c">$ busctl get-property … GattService1 UUID</span>
+s <span class="h">"e7810a71-73ae-499d-8c15-faa9aef0c3f2"</span>
+
+<span class="c">$ busctl get-property … GattCharacteristic1 \
+      UUID Flags MTU</span>
+s <span class="h">"bef8d6c9-9c21-4c9e-b632-bd58c1009f9f"</span>
+as 4 "read" "write-without-response"
+     "write" "notify"
+q 244</pre>
+    <div>
+      <div class="card"><h3>Write</h3><p>commands go <b>in</b></p></div>
+      <div class="card" style="margin-top:14px"><h3>Notify</h3><p>responses come <b>out</b></p></div>
+      <div class="card green" style="margin-top:14px"><h3>Known fingerprint</h3><p><code>e7810a71…</code> is the Niimbot service, so the community-documented framing (NiimBlue, niimprint) was the starting point.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <p class="kicker">Step 2 · The wire format</p>
+  <h2>Every message is a tiny framed packet</h2>
+  <div class="fill"><img src="images/packet-format.svg" style="width:100%" alt="Packet format"></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <p class="kicker">Step 3 · Probe read-only</p>
+  <h2>Ask questions before pressing "print"</h2>
+  <div class="grid g-6-4">
+    <table>
+      <tr><th>Sent</th><th>Reply</th><th>Meaning</th></tr>
+      <tr><td class="mono">40 [0A]</td><td class="mono">4A [04]</td><td>battery 4/4</td></tr>
+      <tr><td class="mono">40 [0B]</td><td class="mono">4B "I3030…"</td><td>serial number</td></tr>
+      <tr><td class="mono">40 [09]</td><td class="mono">49 [04 1C]</td><td>firmware 10.52</td></tr>
+      <tr><td class="mono">40 [01]</td><td class="mono">41 [03]</td><td>density 3</td></tr>
+      <tr><td class="mono">40 [02]</td><td class="mono">00 [01]</td><td>unsupported</td></tr>
+      <tr><td class="mono">1A [01]</td><td class="mono">1B [39 B]</td><td>label roll RFID</td></tr>
+      <tr><td class="mono">DC [01]</td><td class="mono">DD [10 B]</td><td>heartbeat</td></tr>
+    </table>
+    <div>
+      <div class="card blue"><h3>Safe by design</h3><p>Only <b>query</b> commands: nothing that feeds paper or changes settings.</p></div>
+      <div class="card" style="margin-top:16px"><h3>Rules discovered</h3><p>Info reply = <code>0x40 + key</code></p><p>Unsupported = code <code>0x00</code></p><p>Roll: <b>186 labels, 33 used</b></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <p class="kicker">Step 4 · First print</p>
+  <h2>The first job failed on line one</h2>
+  <div class="grid g-4-6">
+    <div>
+      <div class="card red"><span class="tag red">Error</span><p class="mono" style="font-size:18px">no response to command 0x21</p></div>
+      <p style="margin-top:22px">Generic rule: <b>response = request + 1</b>.</p>
+      <p>The D11_H answers <code>SET_DENSITY</code> with <b>0x31</b> and <code>SET_LABEL_TYPE</code> with <b>0x33</b> (request + 0x10).</p>
+      <div class="card green" style="margin-top:18px"><span class="tag green">Fixed</span><p>Two exceptions in the response map → <b>page 1, progress 100/100</b>.</p></div>
+    </div>
+    <div class="fill"><img src="images/print-sequence.svg" style="max-height:560px" alt="Print sequence"></div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <p class="kicker">Step 5 · Calibrate on paper</p>
+  <h2>Let the printer tell us its geometry</h2>
+  <div class="grid g3" style="flex:none; margin-bottom:22px">
+    <div><img class="shot" src="images/test-label-fullbleed.png" alt=""><p class="small" style="margin-top:10px"><b>Test 1:</b> border on the edge → <span style="color:var(--red)">bottom and right cut</span>, but the text is upright</p></div>
+    <div><img class="shot" src="images/calibration-ruler.png" alt=""><p class="small" style="margin-top:10px"><b>Test 2:</b> 50 mm ruler → <b>10–50 visible</b>, line <b>11</b> at the edge</p></div>
+    <div><img class="shot" src="images/test-label-inset.png" alt=""><p class="small" style="margin-top:10px"><b>Test 3:</b> border inset 1 mm → <span style="color:var(--green)">all four sides printed</span></p></div>
+  </div>
+  <div class="grid g3" style="flex:none">
+    <div class="card"><div class="big-num">90°</div><p class="muted">rotation before sending</p></div>
+    <div class="card"><div class="big-num">40×12</div><p class="muted">mm label, rows past the end dropped</p></div>
+    <div class="card"><div class="big-num">1 mm</div><p class="muted">safe margin (edges lose ~0.3 mm)</p></div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <p class="kicker">Step 5 · Orientation</p>
+  <h2>Design landscape, print sideways</h2>
+  <div class="fill"><img src="images/orientation.svg" style="width:100%" alt="Orientation diagram"></div>
+  <p class="small muted" style="margin:10px 0 0">Later confirmed by Niimbot's own device record: <code>printDirection: 90</code>, <code>maxPrintWidth: 15</code>, <code>paccuracyName: 300</code>.</p>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <p class="kicker">Step 6 · Bluetooth gotchas</p>
+  <h2>Three bugs that weren't in the protocol</h2>
+  <div class="grid g3">
+    <div class="card red">
+      <span class="tag red">Beeping</span><h3>Stale pairing</h3>
+      <p>After a restart, every connect timed out while the printer <b>beeped in a loop</b>.</p>
+      <p>BlueZ held a bond with old keys, so encryption failed and the link dropped again and again.</p>
+      <p><b>Fix:</b> <code>bluetoothctl remove</code>. It needs no pairing.</p>
+    </div>
+    <div class="card amber">
+      <span class="tag amber">Wrong radio</span><h3>The classic twin</h3>
+      <p><code>br-connection-profile-unavailable</code></p>
+      <p>A name-only filter picked <code>0C:80:…</code>, the classic-Bluetooth side.</p>
+      <p><b>Fix:</b> reject entries with a Class of Device or the Serial Port UUID.</p>
+    </div>
+    <div class="card blue">
+      <span class="tag blue">Invisible</span><h3>Bare advertisements</h3>
+      <p>Unpaired, it was "not found" while advertising at −49 dBm.</p>
+      <p>The advert has <b>no service UUID</b>; it had only been cached from the old bond.</p>
+      <p><b>Fix:</b> match on the name and exclude the twin.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="slide">
+  <p class="kicker">Step 7 · Know the labels</p>
+  <h2>RFID tag + Niimbot cloud = label size</h2>
+  <div class="grid g2" style="flex:none; gap:28px">
+    <div>
+      <p>The roll's RFID tag gives a <b>barcode</b>, serial and counts, but <b>no dimensions</b>. The official app asks Niimbot's cloud.</p>
+      <p class="small muted">Caveat: almost any barcode returns <i>some</i> label, so we check that <code>D11_H</code> is in the list. Results are cached and only the barcode is sent.</p>
+    </div>
+    <pre style="font-size:15px">POST print.niimbot.com/api/template/
+     getCloudTemplateByOneCode
+{"oneCode": "01222281"}
+<span class="c">→</span> width <span class="h">40</span>, height <span class="h">12</span>
+  editableRegion <span class="h">38.7 × 11.4</span> @ (1, 0.3)
+  machineName "…,D11_H,…"</pre>
+  </div>
+  <div class="fill" style="margin-top:4px"><img src="images/label-geometry.svg" style="width:100%; max-height:330px; object-fit:contain" alt="Label geometry"></div>
+</section>
+
+<!-- 13 -->
+<section class="slide">
+  <p class="kicker">Step 7 · A negative result</p>
+  <h2>Can the printer's button trigger the PC? No.</h2>
+  <div class="grid g2">
+    <div>
+      <p>Experiment: log <b>every incoming packet</b> and poll the heartbeat twice a second for 35 s while the button is pressed several times.</p>
+      <pre style="font-size:16px"> 0.15s  heartbeat 1f<span class="h">70</span>0064006432500104
+ 4.87s  heartbeat 1f<span class="h">73</span>0064006432500104
+ 7.80s  heartbeat 1f<span class="h">79</span>0064006432500104
+11.89s  heartbeat 1f<span class="h">72</span>0064006432500104
+  …     <span class="c">(no other packets)</span></pre>
+    </div>
+    <div>
+      <div class="card"><h3>What we saw</h3><p>Zero unsolicited packets.</p><p>Only one byte moved, on a slow ~10 s cycle: a sensor, not the button.</p></div>
+      <div class="card amber" style="margin-top:16px"><h3>Conclusion</h3><p>The button is handled inside the printer and never reported over BLE. Documenting that saves the next person the search.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 -->
+<section class="slide">
+  <p class="kicker">Step 8 · Build the tools</p>
+  <h2>Architecture</h2>
+  <div class="fill"><img src="images/architecture.svg" style="width:100%" alt="Architecture"></div>
+</section>
+
+<!-- 15 -->
+<section class="slide">
+  <p class="kicker">The Python library</p>
+  <h2><code style="font-size:.85em">niimbot.py</code>: one file, synchronous, Pythonic</h2>
+  <div class="grid g2">
+    <pre><span class="k">from</span> niimbot <span class="k">import</span> Printer
+
+<span class="k">with</span> Printer() <span class="k">as</span> p:      <span class="c"># auto-detect</span>
+    print(p.info())
+    p.print_text(<span class="s">"Hello world"</span>)
+    p.print_image(<span class="s">"logo.png"</span>,
+                  copies=<span class="h">2</span>, density=<span class="h">4</span>)</pre>
+    <pre style="font-size:15.5px"><span class="c">$ python niimbot.py info</span>
+address:   CC:80:18:01:07:46
+serial:    I303010746
+firmware:  10.52  hardware: 10.25
+battery:   4/4
+labels:    146 left of 186
+label:     T12*40-155WHITE  40x12 mm
+printable: 38.7x11.4 mm at (1, 0.3)</pre>
+  </div>
+  <div class="grid g3" style="flex:none; margin-top:22px">
+    <div class="card"><h3>Auto size</h3><p>roll barcode → overrides → cache → cloud</p></div>
+    <div class="card"><h3>Smart encoding</h3><p>repeated rows merged: 472 rows → 158–305 packets</p></div>
+    <div class="card"><h3>Robust link</h3><p>retries, MTU negotiation, twin filtering</p></div>
+  </div>
+</section>
+
+<!-- 16 -->
+<section class="slide">
+  <p class="kicker">Label Studio</p>
+  <h2>A WYSIWYG label editor in the browser</h2>
+  <div class="fill"><img class="shot" src="images/webtool-overview.png" style="max-height:540px" alt="Label Studio"></div>
+</section>
+
+<!-- 17 -->
+<section class="slide">
+  <p class="kicker">Label Studio</p>
+  <h2>Live fields, emoji, images</h2>
+  <div class="grid g3">
+    <div class="center" style="flex-direction:column"><img class="shot" src="images/webtool-fields.png" style="max-height:360px" alt=""><p class="small" style="margin-top:12px"><code>{time}</code> <code>{date+7}</code> <code>{n:3}</code>, filled in at print time</p></div>
+    <div class="center" style="flex-direction:column"><img class="shot" src="images/webtool-emoji.png" style="max-height:360px" alt=""><p class="small" style="margin-top:12px">Any emoji, shaded on its own layer</p></div>
+    <div class="center" style="flex-direction:column"><img class="shot" src="images/webtool-image-frame.png" alt=""><p class="small" style="margin-top:12px">Dithered images, frames, invert</p></div>
+  </div>
+  <p class="small muted" style="margin:6px 0 0">Plus: live printer and roll status (labels left), saved designs, undo/redo, dark mode and a small HTTP API for scripting.</p>
+</section>
+
+<!-- 18 -->
+<section class="slide">
+  <p class="kicker">Takeaways</p>
+  <h2>What made this work</h2>
+  <div class="grid g2">
+    <ul>
+      <li><b>Read before you write.</b> Decode every query reply before sending anything that moves paper.</li>
+      <li><b>Start from known ground.</b> The service UUID led to community protocol docs, then everything was checked on the real device.</li>
+      <li><b>Let the hardware measure itself.</b> One ruler label answered orientation, length and printable width.</li>
+    </ul>
+    <ul>
+      <li><b>Suspect the stack, not just the protocol.</b> Pairing, twin devices and cached UUIDs caused more trouble than the protocol did.</li>
+      <li><b>Record negative results.</b> "The button isn't exposed" is a finding too.</li>
+      <li><b>Cross-check with vendor data.</b> Niimbot's device list confirmed 300 dpi, 90°, 15 mm.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 19 -->
+<section class="slide title-slide">
+  <div class="grid g-6-4">
+    <div>
+      <p class="kicker">Try it</p>
+      <h1 style="font-size:54px">github.com/MichaelMIL/<br>niimbot-d11h</h1>
+      <pre style="margin-top:28px; font-size:18px">pip install -r requirements.txt
+python niimbot.py text <span class="s">"Hello 👋"</span>
+python webui.py   <span class="c"># → http://localhost:8000</span></pre>
+      <p class="small muted" style="margin-top:22px">Docs: protocol.md · python-library.md · webtool.md · troubleshooting.md<br>MIT licensed · protocol basics credited to NiimBlue and niimprint · not affiliated with Niimbot</p>
+    </div>
+    <div class="center"><img src="images/device-d11h.png" style="max-height:400px" alt=""></div>
+  </div>
+</section>
+
+</div>
+<div id="progress"></div>
+<div id="counter"></div>
+<div id="help">← → / space · F fullscreen</div>
+<script>
+const slides = [...document.querySelectorAll(".slide")];
+let cur = 0;
+slides.forEach((s, i) => {
+  if (!s.querySelector(".footer") && i > 0 && i < slides.length - 1)
+    s.insertAdjacentHTML("beforeend", `<div class="footer"><span>Taking control of the Niimbot D11_H</span><span>${i + 1} / ${slides.length}</span></div>`);
+});
+function fit() {
+  const k = Math.min(innerWidth / 1280, innerHeight / 720) * 0.96;
+  slides.forEach(s => s.style.transform = `scale(${k})`);
+}
+function show(i) {
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, j) => s.classList.toggle("active", j === cur));
+  document.getElementById("progress").style.width = `${100 * (cur + 1) / slides.length}%`;
+  document.getElementById("counter").textContent = `${cur + 1} / ${slides.length}`;
+  history.replaceState(null, "", "#" + (cur + 1));
+}
+addEventListener("keydown", e => {
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); show(cur - 1); }
+  else if (e.key === "Home") show(0);
+  else if (e.key === "End") show(slides.length - 1);
+  else if (e.key.toLowerCase() === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
+});
+document.getElementById("deck").addEventListener("click", e => { show(cur + (e.clientX > innerWidth / 3 ? 1 : -1)); });
+addEventListener("resize", fit);
+fit(); show((parseInt(location.hash.slice(1)) || 1) - 1);
+setTimeout(() => document.getElementById("help").classList.add("gone"), 4000);
+</script>
+</body>
+</html>
