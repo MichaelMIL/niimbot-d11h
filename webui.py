@@ -1,7 +1,7 @@
 """Local web UI for the Niimbot D11_H label printer.
 
     .venv/bin/python webui.py            # then open http://localhost:8000
-    .venv/bin/python webui.py --port 9000 --host 0.0.0.0
+    .venv/bin/python webui.py --host 0.0.0.0   # reachable from phones on the LAN
 
 The browser does all label rendering (WYSIWYG, any font, emoji); this server
 only bridges HTTP <-> BLE via niimbot.py.
@@ -166,7 +166,8 @@ class Handler(BaseHTTPRequestHandler):
         if STATIC.resolve() not in f.parents or not f.is_file():
             return self._json({"error": "not found"}, 404)
         ctype = {".html": "text/html; charset=utf-8", ".js": "text/javascript",
-                 ".css": "text/css", ".svg": "image/svg+xml"}.get(f.suffix, "application/octet-stream")
+                 ".css": "text/css", ".svg": "image/svg+xml",
+                 ".json": "application/json", ".png": "image/png"}.get(f.suffix, "application/octet-stream")
         data = f.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
@@ -205,7 +206,15 @@ def main():
     args = ap.parse_args()
     Handler.mgr = PrinterManager(cloud_lookup=not args.offline)
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"Niimbot web UI on http://{'localhost' if args.host == '127.0.0.1' else args.host}:{args.port}")
+    print(f"Niimbot web UI on http://{'localhost' if args.host in ('127.0.0.1', 'localhost') else args.host}:{args.port}", flush=True)
+    if args.host in ("0.0.0.0", "::"):
+        import socket
+        try:                                   # the address other devices (phones) should use
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect(("10.255.255.255", 1))
+                print(f"  from a phone on the same network: http://{s.getsockname()[0]}:{args.port}", flush=True)
+        except OSError:
+            pass
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

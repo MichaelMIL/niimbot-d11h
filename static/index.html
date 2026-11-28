@@ -29,7 +29,12 @@ header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -.01em
 .dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); } .dot.err { background: var(--danger); }
 .spacer { flex: 1; }
 main { display: grid; grid-template-columns: 290px 1fr 300px; gap: 14px; padding: 14px; height: calc(100% - 53px); }
-@media (max-width: 1100px) { main { grid-template-columns: 1fr; height: auto; } }
+@media (max-width: 1100px) {
+  main { grid-template-columns: 1fr; height: auto; }
+  /* one column: printer, editor, element, print, roll, saved */
+  .col.side { display: contents; }
+  #printerCard { order: 1; } .stage-wrap { order: 2; } #propsCard { order: 3; } #printCard { order: 4; } #labelCard { order: 5; } #savedCard { order: 6; }
+}
 .col { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
 .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
@@ -90,6 +95,13 @@ canvas#view { border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.18); cursor
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 10px; font-size: 13.5px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; }
 .toast.show { opacity: 1; }
 .hidden { display: none !important; }
+.seg.full { display: flex; width: 100%; } .seg.full button { flex: 1; }
+@media (max-width: 760px) {
+  header .kbd-hint { display: none; }
+  main { padding: 10px; gap: 10px; }
+  .stage { padding: 14px 14px 30px; min-height: 200px; }
+  .stage-info-r { display: none; }
+}
 kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel-2); }
 </style>
 </head>
@@ -98,15 +110,17 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
   <h1>🏷️ Label Studio</h1>
   <span class="pill" id="connPill"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
   <div class="spacer"></div>
-  <span class="small muted"><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Del</kbd> remove · <kbd>Ctrl</kbd>+<kbd>P</kbd> print</span>
+  <span class="small muted kbd-hint"><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Del</kbd> remove · <kbd>Ctrl</kbd>+<kbd>P</kbd> print</span>
 </header>
 
 <main>
   <!-- ============ LEFT: printer ============ -->
-  <section class="col">
-    <div class="card">
+  <section class="col side">
+    <div class="card" id="printerCard">
       <h2>Printer</h2>
-      <div class="row">
+      <div class="seg full hidden" id="modeSeg" style="margin-bottom:8px"><button data-m="ble" title="This browser talks to the printer over Bluetooth">📶 Direct Bluetooth</button><button data-m="server" title="The computer running webui.py talks to the printer">🖥 Via server</button></div>
+      <div id="modeHint" class="small muted" style="margin-bottom:10px"></div>
+      <div class="row" id="pickRow">
         <select id="printerSel" class="grow"><option value="">Auto-detect (D11_H)</option></select>
         <button class="btn" id="scanBtn" title="Scan for printers">Scan</button>
       </div>
@@ -119,7 +133,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
           <dt>Battery</dt><dd id="iBattery"></dd>
           <dt>Serial</dt><dd id="iSerial"></dd>
           <dt>Firmware</dt><dd id="iFw"></dd>
-          <dt>Address</dt><dd id="iAddr" class="small"></dd>
+          <dt id="iAddrK">Address</dt><dd id="iAddr" class="small"></dd>
         </dl>
       </div>
       <div id="printerErr" class="err hidden"></div>
@@ -142,7 +156,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="savedCard">
       <h2>Saved labels</h2>
       <div class="row">
         <input type="text" id="designName" placeholder="Name this label" class="grow">
@@ -192,8 +206,8 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
   </section>
 
   <!-- ============ RIGHT: properties + print ============ -->
-  <section class="col">
-    <div class="card">
+  <section class="col side">
+    <div class="card" id="printCard">
       <h2>Print</h2>
       <div class="row">
         <div class="grow"><label class="f" style="margin-top:0">Copies</label><input type="number" id="copies" min="1" max="99" value="1"></div>
@@ -253,6 +267,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
 </main>
 <div class="toast" id="toast"></div>
 
+<script src="niimbot-ble.js"></script>
 <script>
 "use strict";
 // ---------------------------------------------------------------- constants
@@ -734,14 +749,71 @@ $("saveDesign").onclick = () => {
   toast(store.set("designs", d) ? `Saved “${n}”` : "Couldn't save (browser storage full?)"); renderDesigns();
 };
 
-// ---------------------------------------------------------------- printer API
+// ---------------------------------------------------------------- printer backends
+// Two ways to reach the printer:
+//   "ble"    - Web Bluetooth: this browser connects directly (niimbot-ble.js)
+//   "server" - webui.py on a computer connects, the page talks to it over HTTP
+const MODEL = { dpi: DPI, printhead_px: 178, default_label_mm: [40, 12] };
+const ble = new NIIMBOT.Printer();
+const bleOK = NIIMBOT.Printer.supported();
+let serverOK = false, mode = null;
+let bleState = { info: null, label: null, error: null };
+const specs = new Map();                        // barcode -> spec promise (one lookup per session)
+
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
-  if (j.connected !== undefined) applyStatus(j);
+  if (j.connected !== undefined && mode === "server") applyStatus(j);
   if (!r.ok || j.ok === false) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
 }
+function bleStatus() {
+  return { connected: ble.connected, busy: printing, info: ble.connected ? bleState.info : null,
+           label: ble.connected ? bleState.label : null, error: bleState.error, model: MODEL };
+}
+async function bleRefresh(full) {
+  if (full || !bleState.info) bleState.info = await ble.info();
+  else bleState.info.battery = await ble.battery();
+  const r = await ble.rfid();
+  if (r) {
+    if (!specs.has(r.barcode)) specs.set(r.barcode, NIIMBOT.lookupLabel(r.barcode));
+    const spec = await specs.get(r.barcode);
+    if (!spec) specs.delete(r.barcode);           // retry next time
+    bleState.label = { ...r, ...(spec || {}), compatible: spec ? !spec.printers?.length || spec.printers.includes("D11_H") : undefined };
+  } else bleState.label = null;
+  bleState.error = null;
+  applyStatus(bleStatus());
+}
+ble.ondisconnect = () => { if (mode === "ble") { applyStatus(bleStatus()); toast("Printer disconnected"); } };
+
+function syncMode() {
+  const both = bleOK && serverOK;
+  $("modeSeg").classList.toggle("hidden", !both);
+  [...$("modeSeg").children].forEach(b => b.classList.toggle("on", b.dataset.m === mode));
+  $("printerSel").classList.toggle("hidden", mode !== "server");
+  $("scanBtn").textContent = mode === "ble" ? "Choose printer…" : "Scan";
+  $("scanBtn").classList.toggle("grow", mode === "ble");
+  $("scanBtn").title = mode === "ble" ? "Pick a printer in the browser's Bluetooth dialog" : "Scan for printers";
+  $("iAddrK").textContent = mode === "ble" ? "Device" : "Address";
+  $("connectBtn").disabled = !mode; $("scanBtn").disabled = !mode;
+  $("modeHint").innerHTML = !mode
+    ? `<span class="err" style="display:block;margin:0">This browser can't reach Bluetooth printers. Use Chrome or Edge on Android, Windows, macOS or Linux, or <b>Bluefy</b> on iPhone/iPad, or open the page from a computer running <code>webui.py</code>.</span>`
+    : mode === "ble" ? "This browser connects to the printer itself." + (serverOK ? "" : " Chrome / Edge on Android, Windows, macOS, Linux.")
+      + (ble.connected && !ble.tested ? `<span class="warn" style="display:block">⚠ ${ble.name} isn't a D11_H. This page renders for the D11_H (300 dpi, 15 mm printhead), so other models may print at the wrong size.</span>` : "")
+    : bleOK ? "The computer running <code>webui.py</code> connects to the printer." : "The computer running <code>webui.py</code> connects to the printer. (This browser can't use Bluetooth directly.)";
+}
+async function setMode(m) {
+  if (m === mode) return;
+  try {
+    if (mode === "ble") ble.disconnect();
+    if (mode === "server" && status.connected) await api("/api/disconnect", {});   // free the printer for this browser
+  } catch { /* ignore */ }
+  mode = m; store.set("mode", m);
+  syncMode();
+  if (m === "ble") applyStatus(bleStatus()); else api("/api/status").catch(() => {});
+}
+$("modeSeg").onclick = ev => { const m = ev.target.closest("button")?.dataset.m; if (m) setMode(m); };
+
 function applyStatus(s) {
   const prevLabel = JSON.stringify(status.label);
   status = s;
@@ -775,7 +847,23 @@ function applyStatus(s) {
   if (JSON.stringify(status.label) !== prevLabel) { buildSizeSel(); if (design.size === "auto") fitView(); }
   $("printBtn").disabled = !!s.busy;
 }
+const bleErr = e => e.name === "NotFoundError" ? "No printer chosen" : (e.message || String(e));
+async function bleConnect(pick) {
+  const b = $("connectBtn"); b.disabled = true; b.textContent = "Connecting…";
+  try {
+    if (pick && ble.connected) ble.disconnect();
+    await ble.connect({ pick: pick || !ble.device });   // picker opens synchronously inside the click
+    await bleRefresh(true);
+    syncMode();
+    toast("Connected");
+  } catch (e) {
+    if (e.name !== "NotFoundError") { bleState.error = bleErr(e); ble.disconnect(); }
+    toast(bleErr(e));
+  }
+  b.disabled = false; applyStatus(bleStatus());
+}
 $("scanBtn").onclick = async () => {
+  if (mode === "ble") return bleConnect(true);
   const b = $("scanBtn"); b.disabled = true; b.textContent = "Scanning…";
   try {
     const { printers } = await api("/api/scan");
@@ -787,6 +875,10 @@ $("scanBtn").onclick = async () => {
   b.disabled = false; b.textContent = "Scan";
 };
 $("connectBtn").onclick = async () => {
+  if (mode === "ble") {
+    if (ble.connected) { ble.disconnect(); applyStatus(bleStatus()); toast("Disconnected"); return; }
+    return bleConnect(false);
+  }
   const b = $("connectBtn"); b.disabled = true;
   try {
     if (status.connected) { await api("/api/disconnect", {}); toast("Disconnected"); }
@@ -794,8 +886,23 @@ $("connectBtn").onclick = async () => {
   } catch (e) { toast(e.message); }
   b.disabled = false; applyStatus(status);
 };
-$("refreshBtn").onclick = async () => { try { await api("/api/refresh", {}); toast("Refreshed"); } catch (e) { toast(e.message); } };
+$("refreshBtn").onclick = async () => {
+  try { if (mode === "ble") await bleRefresh(true); else await api("/api/refresh", {}); toast("Refreshed"); }
+  catch (e) { toast(e.message); }
+};
 $("density").oninput = ev => { $("densityVal").textContent = ev.target.value; store.set("density", +ev.target.value); };
+
+async function sendToPrinter(r, copies, density) {
+  if (mode === "ble") {
+    try {
+      await ble.print(r.mask, r.W, r.H, { copies, density });
+    } catch (e) { bleState.error = e.message; throw e; }
+    bleState.error = null;
+    bleRefresh(false).catch(() => {});           // update "remaining"
+  } else {
+    await api("/api/print", { png: maskToCanvas(r).toDataURL("image/png"), copies, density });
+  }
+}
 
 let printing = false;
 async function doPrint() {
@@ -805,6 +912,7 @@ async function doPrint() {
   const [, H] = labelPX();
   if (H > PRINTHEAD_PX) { toast(`Label is wider than the printhead (${(PRINTHEAD_PX / PX_MM).toFixed(1)} mm)`); return; }
   printing = true; $("printBtn").disabled = true;
+  if (mode === "ble") applyStatus(bleStatus());
   const copies = Math.max(1, +$("copies").value || 1), density = +$("density").value;
   const perCopy = usesCounter();                  // each copy differs -> separate jobs
   try {
@@ -812,14 +920,15 @@ async function doPrint() {
     for (let i = 0; i < jobs; i++) {
       $("printMsg").textContent = jobs > 1 ? `Printing ${i + 1} of ${jobs}…` : "Printing…";
       const ctx = renderCtx();
-      const png = maskToCanvas(rasterize(ctx)).toDataURL("image/png");
-      await api("/api/print", { png, copies: perCopy ? 1 : copies, density });
+      await sendToPrinter(rasterize(ctx), perCopy ? 1 : copies, density);
       if (perCopy) { $("counterNext").value = ctx.counter + 1; store.set("counter", ctx.counter + 1); }
     }
     $("printMsg").textContent = `Printed ${copies} label${copies > 1 ? "s" : ""} at ${new Date().toLocaleTimeString()}`;
     toast("Printed ✓");
   } catch (e) { $("printMsg").textContent = ""; toast("Print failed: " + e.message); }
-  printing = false; $("printBtn").disabled = false; render();
+  printing = false; $("printBtn").disabled = false;
+  if (mode === "ble") applyStatus(bleStatus());
+  render();
 }
 $("printBtn").onclick = doPrint;
 
@@ -836,11 +945,27 @@ if (lastPrinter) $("printerSel").insertAdjacentHTML("beforeend", `<option value=
 window.addEventListener("resize", fitView);
 setInterval(() => { if (usesClock() && !drag) render(); }, 1000);
 let pollN = 0;
-setInterval(() => { pollN++; if (!printing) api(`/api/status${status.connected && pollN % 3 === 0 ? "?poll=1" : ""}`).catch(() => {}); }, 5000);
+setInterval(() => {
+  pollN++;
+  if (printing) return;
+  if (mode === "server") api(`/api/status${status.connected && pollN % 3 === 0 ? "?poll=1" : ""}`).catch(() => {});
+  else if (mode === "ble" && ble.connected && pollN % 3 === 0) bleRefresh(false).catch(() => {});
+}, 5000);
 
 loadImages(); snapshot(); syncSize(); syncProps(); renderDesigns();
 document.fonts?.ready.then(fitView);
-api("/api/status").catch(() => {});
+(async () => {                                   // is webui.py serving this page?
+  try {
+    const r = await fetch("/api/status", { cache: "no-store" });
+    const j = await r.json();
+    serverOK = r.ok && "connected" in j;
+  } catch { serverOK = false; }
+  const saved = store.get("mode", null);
+  const avail = [bleOK && "ble", serverOK && "server"].filter(Boolean);
+  mode = avail.includes(saved) ? saved : avail.includes("server") ? "server" : avail[0] || null;
+  syncMode();
+  if (mode === "server") api("/api/status").catch(() => {}); else applyStatus(bleStatus());
+})();
 </script>
 </body>
 </html>

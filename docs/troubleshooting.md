@@ -12,6 +12,11 @@
 | Label shows "unknown barcode" | Offline, or the barcode isn't in Niimbot's database | Add `KNOWN_LABELS["<barcode>"] = (length, width)` to `niimbot.py` |
 | Wrong label-size warning | The cloud returned a label for another printer model | Check the roll; override with `KNOWN_LABELS` |
 | Web page shows *Not connected* after a while | Printer powered off; the link dropped | Wake it and press *Connect*; printing reconnects automatically if the printer is reachable |
+| *This browser can't reach Bluetooth printers* | Firefox, Safari, or any browser on iPhone/iPad; or the page was opened over plain `http://` from another machine | Use Chrome/Edge (Android, Windows, macOS, Linux), Bluefy on iOS, or *Via server* |
+| No *Direct Bluetooth* option on the phone when using the server's page | `http://192.168.x.x` isn't a secure page, so the browser hides Web Bluetooth | Use *Via server*, or open https://michaelmil.github.io/niimbot-d11h/ for direct mode |
+| Printer missing from the browser's Bluetooth dialog | Something else is connected (`webui.py`, the CLI, the Niimbot app), or it powered off | Disconnect the other side (switching the page to *Direct Bluetooth* frees the server); wake the printer |
+| Chrome on Linux has no Web Bluetooth | Off by default on some builds | Enable `chrome://flags/#enable-experimental-web-platform-features`, or use the server |
+| Server not reachable from the phone | Started without `--host 0.0.0.0`, a firewall, or a different Wi-Fi | Restart with `--host 0.0.0.0` and open the printed address; allow port 8000 (`sudo ufw allow 8000/tcp`) |
 
 ## Useful commands
 

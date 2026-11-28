@@ -1,19 +1,41 @@
 # Label Studio: the web tool
 
-A local web app for designing and printing labels on the D11_H. The browser does all the rendering, so what you see is exactly what gets printed. A small Python server ([`webui.py`](../webui.py)) passes jobs to the printer through [`niimbot.py`](../niimbot.py).
+A web app for designing and printing labels on the D11_H. The browser does all the rendering, so what you see is exactly what gets printed. It reaches the printer in one of two ways:
+
+- **Direct Bluetooth**: the browser connects to the printer itself (Web Bluetooth, [`static/niimbot-ble.js`](../static/niimbot-ble.js)). No install needed: open **https://michaelmil.github.io/niimbot-d11h/** in Chrome or Edge, on a phone or a computer.
+- **Via server**: a small Python server ([`webui.py`](../webui.py)) on a computer connects through [`niimbot.py`](../niimbot.py), and any browser on the network, iPhone included, can use the page.
 
 ![Label Studio overview](images/webtool-overview.png)
 
-## Run it
+## Two ways to connect
+
+| | Direct Bluetooth | Via server |
+|---|---|---|
+| Open | https://michaelmil.github.io/niimbot-d11h/ (or the server's page) | `http://<computer>:8000` |
+| Needs | Chrome / Edge / Opera on Android, Windows, macOS, Linux or ChromeOS; [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) on iPhone/iPad | a computer near the printer running `webui.py` |
+| Doesn't work in | Firefox (any platform), Safari, and Chrome/Firefox **on iPhone** (all iOS browsers use Safari's engine) | (any browser works) |
+| Printer picker | the browser's own Bluetooth dialog (**Choose printer…**) | **Scan** / *Auto-detect* |
+
+When the page is served by `webui.py` *and* the browser supports Web Bluetooth, a **Direct Bluetooth / Via server** switch appears at the top of the Printer card (the choice is remembered). On GitHub Pages only Direct Bluetooth is available. Web Bluetooth only works on secure pages, meaning `https://` or `localhost`: opening the server's page as `http://192.168.x.x:8000` on a phone gives you *Via server* only.
+
+<img src="images/webtool-phone.png" width="260" align="right" alt="Label Studio on a phone">
+
+On narrow screens the page becomes a single column in working order: printer, editor, element, print, roll, saved labels. Dragging and resizing on the label work with touch.
+
+Both paths send byte-identical packets: the JavaScript driver is a port of `niimbot.py` and was checked against it on the same label. The roll lookup also works in the browser, since the Niimbot cloud allows cross-origin requests, and results are cached in local storage. The page is tuned for the D11_H (300 dpi, 178-dot printhead). It warns you if you pick another Niimbot model, because most of those are 203 dpi.
+
+<br clear="right">
+
+## Run the server
 
 ```bash
 .venv/bin/python webui.py                 # http://localhost:8000
 .venv/bin/python webui.py --port 9000     # another port
-.venv/bin/python webui.py --host 0.0.0.0  # reachable from your LAN (no auth, so trusted networks only)
+.venv/bin/python webui.py --host 0.0.0.0  # reachable from phones on your LAN (no auth, so trusted networks only)
 .venv/bin/python webui.py --offline       # no Niimbot cloud label lookup
 ```
 
-Then open the page, press **Scan** (or leave it on *Auto-detect*), and press **Connect**.
+Then open the page, press **Scan** (or leave it on *Auto-detect*), and press **Connect**. With `--host 0.0.0.0` the server prints the address to open on your phone, for example `http://192.168.1.20:8000`.
 
 > The screenshots were taken live with the printer connected (serial I303010746, roll T12\*40-155WHITE, battery 3/4, 145 of 186 labels left). The example label designs and saved-label list were set up for the screenshots.
 
@@ -23,7 +45,7 @@ Then open the page, press **Scan** (or leave it on *Auto-detect*), and press **C
 
 <img src="images/webtool-printer-panel.png" width="340" align="right" alt="Printer and loaded labels panels">
 
-- **Printer**: scan for nearby Niimbot printers (strongest signal first) or auto-detect the D11_H, then connect or disconnect. ↻ re-reads everything.
+- **Printer**: pick *Direct Bluetooth* or *Via server* (when both are available). Via server: scan for nearby Niimbot printers (strongest signal first) or auto-detect the D11_H. Direct: **Choose printer…** opens the browser's Bluetooth dialog. Then connect or disconnect. ↻ re-reads everything.
 - **Battery, serial, firmware, address**: refreshed every ~15 s while connected.
 - **Loaded labels**: read from the roll's RFID tag and the Niimbot cloud:
   - name and size (`T12*40-155WHITE`, 40 × 12 mm)
@@ -144,11 +166,11 @@ EOF
 1. Each element is drawn on its own off-screen canvas at label resolution.
 2. Each layer is converted to 1-bit, using a threshold or Floyd–Steinberg dithering. Emoji and text are separate layers.
 3. The layers are combined (inverted elements become white-on-black boxes) and the frame is added.
-4. The result is shown scaled up without smoothing (*As printed*), or sent as a PNG to `/api/print`.
+4. The result is shown scaled up without smoothing (*As printed*). When you print, it is either encoded in the browser and written over Web Bluetooth (direct), or sent as a PNG to `/api/print` (server).
 
 ## Limits
 
-- **One connection at a time.** While the web tool is connected, the CLI (and the phone app) can't reach the printer. Press *Disconnect* first.
+- **One connection at a time.** While one browser, the server, the CLI or the Niimbot app is connected, nothing else can reach the printer. Press *Disconnect* first. Switching the page from *Via server* to *Direct Bluetooth* disconnects the server for you.
 - The printer **powers itself off** when idle. Wake it with the button, then reconnect.
 - The **printer's button can't be read** over Bluetooth, so it can't trigger prints ([details](protocol.md#19-the-button-negative-result)).
 - Saved designs live in **this browser's** local storage. They don't move between browsers and are lost if you clear site data.

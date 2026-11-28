@@ -1,6 +1,8 @@
 # D11_H BLE label printer toolkit
 
-A Python library, a command-line tool and a web-based label editor for the **Niimbot D11_H** thermal label printer (300 dpi, 12–15 mm labels, Bluetooth LE). They talk to the printer directly over BLE, with no phone app and no account. The Bluetooth protocol was confirmed and documented by testing against the device.
+A Python library, a command-line tool and a web-based label editor for the **Niimbot D11_H** thermal label printer (300 dpi, 12–15 mm labels, Bluetooth LE). They talk to the printer directly over BLE, with no phone app and no account.
+
+**▶ Try the editor in your browser: https://michaelmil.github.io/niimbot-d11h/** (Chrome or Edge on Android, Windows, macOS or Linux; it connects to the printer over Web Bluetooth.) The Bluetooth protocol was confirmed and documented by testing against the device.
 
 <p align="center">
   <img src="docs/images/device-d11h.png" width="200" alt="Niimbot D11-series printer">
@@ -11,7 +13,7 @@ A Python library, a command-line tool and a web-based label editor for the **Nii
 | | |
 |---|---|
 | 🐍 **[Python library & CLI](docs/python-library.md)** | `with Printer() as p: p.print_text("Hello")`: text, images, printer and roll info |
-| 🖥️ **[Label Studio web tool](docs/webtool.md)** | browser editor with emoji, live date/time fields, images, saved labels, roll status |
+| 🖥️ **[Label Studio web tool](docs/webtool.md)** | browser editor with emoji, live date/time fields, images, saved labels, roll status. Runs [online](https://michaelmil.github.io/niimbot-d11h/) over Web Bluetooth or through `webui.py`, phones included |
 | 🔬 **[Protocol & reverse engineering](docs/protocol.md)** | how it was worked out, packet format, commands, print sequence, cloud lookup |
 | 🛠️ **[Troubleshooting](docs/troubleshooting.md)** | beeping, "not found", cut-off edges, … |
 | 🎞️ **[Presentation (PDF)](docs/presentation.pdf)** | 19 slides: how we got control of the device, and what was built. Also as editable [PowerPoint](docs/presentation.pptx) (with speaker notes) and [HTML](docs/presentation.html) (open locally; arrow keys to navigate) |
@@ -25,7 +27,10 @@ python3 -m venv .venv
 .venv/bin/python niimbot.py info                 # printer + loaded roll
 .venv/bin/python niimbot.py text "Hello 👋"       # print a label
 .venv/bin/python webui.py                         # web tool at http://localhost:8000
+.venv/bin/python webui.py --host 0.0.0.0          # …also reachable from phones on your network
 ```
+
+No Python needed for the web tool: the [online version](https://michaelmil.github.io/niimbot-d11h/) talks to the printer straight from Chrome or Edge. On an iPhone, use the server or the Bluefy browser (iOS browsers have no Web Bluetooth).
 
 > ⚠️ **Don't pair the printer** in your system's Bluetooth settings. A bonded D11_H goes into a connect/disconnect loop and keeps beeping. The tools connect unpaired.
 
@@ -59,8 +64,9 @@ python3 -m venv .venv
 5. **Niimbot cloud lookup**: roll barcode → name, size, printable area and compatible printers.
 6. **Label Studio** ([`webui.py`](webui.py) + [`static/index.html`](static/index.html)):
    - WYSIWYG editor with emoji and live fields (`{time}`, `{date+7}`, `{n}`…)
-   - images, saved designs, dark mode
+   - images, saved designs, dark mode, phone layout
    - printer and roll panels
+   - two connection paths: **Direct Bluetooth** ([`static/niimbot-ble.js`](static/niimbot-ble.js), a JavaScript port of the driver, published on GitHub Pages) or **via the server**
 7. **Button investigation**: the printer's button isn't reported over BLE, so it can't trigger actions on the PC ([§1.9](docs/protocol.md#19-the-button-negative-result)).
 
 ## Project layout
@@ -70,6 +76,8 @@ ble_printer/
 ├── niimbot.py          # library + CLI
 ├── webui.py            # web tool server (stdlib only)
 ├── static/index.html   # web tool front-end (no external dependencies)
+├── static/niimbot-ble.js  # Web Bluetooth driver (direct mode, GitHub Pages)
+├── .github/workflows/pages.yml  # publishes static/ + docs/ to GitHub Pages
 ├── requirements.txt    # bleak, pillow
 └── docs/
     ├── protocol.md         # reverse engineering + protocol reference
