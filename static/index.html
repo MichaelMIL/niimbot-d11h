@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏷️</text></svg>">
+<style>
+:root {
+  --bg: #f4f4f1; --panel: #ffffff; --panel-2: #f8f8f6; --border: #e3e2dd; --text: #1d1d1b;
+  --muted: #6d6c66; --accent: #2f6fde; --accent-text: #fff; --danger: #c8372d; --ok: #2e8b57;
+  --warn: #b7791f; --stage: #e9e8e3; --label: #ffffff; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161615; --panel: #1f1f1d; --panel-2: #262624; --border: #33332f; --text: #ecebe6;
+    --muted: #9b9a93; --accent: #5b8ff0; --accent-text: #fff; --danger: #ef6a5f; --ok: #4fbf7f;
+    --warn: #e0a84a; --stage: #121211; --label: #ffffff; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); } .dot.err { background: var(--danger); }
+.spacer { flex: 1; }
+main { display: grid; grid-template-columns: 290px 1fr 300px; gap: 14px; padding: 14px; height: calc(100% - 53px); }
+@media (max-width: 1100px) { main { grid-template-columns: 1fr; height: auto; } }
+.col { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
+.card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.card h2 .spacer { flex: 1; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row + .row { margin-top: 8px; }
+.grow { flex: 1; min-width: 0; }
+label.f { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+input[type=text], input[type=number], select, textarea {
+  width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); outline: none;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+textarea { resize: vertical; min-height: 64px; font-family: inherit; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.btn.danger { color: var(--danger); }
+.btn.sm { padding: 4px 8px; font-size: 12.5px; }
+.btn.on { border-color: var(--accent); color: var(--accent); }
+.btn.big { width: 100%; padding: 11px; font-size: 15px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.bar > i { display: block; height: 100%; background: var(--accent); }
+.battery { display: inline-flex; gap: 2px; vertical-align: middle; }
+.battery i { width: 6px; height: 11px; border-radius: 2px; background: var(--border); }
+.battery i.on { background: var(--ok); }
+.muted { color: var(--muted); } .small { font-size: 12.5px; }
+.warn { color: var(--warn); font-size: 12.5px; margin-top: 8px; }
+.err { color: var(--danger); font-size: 12.5px; margin-top: 8px; word-break: break-word; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.toolbar .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.stage-wrap { flex: 1; min-height: 260px; display: flex; flex-direction: column; }
+.stage { flex: 1; background: var(--stage); border-radius: 12px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; padding: 24px; }
+.stage.drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
+canvas#view { border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.18); cursor: default; touch-action: none; background: var(--label); }
+.stage-info { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--muted); }
+.stage-info-r { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: var(--muted); }
+.menu { position: relative; }
+.menu-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); padding: 6px; min-width: 220px; display: none; }
+.menu-pop.open { display: block; }
+.menu-pop button { display: flex; width: 100%; justify-content: space-between; gap: 16px; padding: 6px 8px; background: none; border: 0; border-radius: 6px; cursor: pointer; text-align: left; }
+.menu-pop button:hover { background: var(--panel-2); }
+.menu-pop code { color: var(--muted); font-size: 12px; }
+.emoji-pop { width: 320px; }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 240px; overflow: auto; }
+.emoji-grid button { font-size: 22px; padding: 4px; justify-content: center; font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: var(--panel-2); padding: 5px 10px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--accent); color: var(--accent-text); }
+.designs { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; max-height: 220px; overflow: auto; }
+.designs .d { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; background: var(--panel-2); }
+.designs .d span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.empty { color: var(--muted); font-size: 13px; padding: 6px 0; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 10px; font-size: 13.5px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 50; }
+.toast.show { opacity: 1; }
+.hidden { display: none !important; }
+kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel-2); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏷️ Label Studio</h1>
+  <span class="pill" id="connPill"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
+  <div class="spacer"></div>
+  <span class="small muted"><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Del</kbd> remove · <kbd>Ctrl</kbd>+<kbd>P</kbd> print</span>
+</header>
+
+<main>
+  <!-- ============ LEFT: printer ============ -->
+  <section class="col">
+    <div class="card">
+      <h2>Printer</h2>
+      <div class="row">
+        <select id="printerSel" class="grow"><option value="">Auto-detect (D11_H)</option></select>
+        <button class="btn" id="scanBtn" title="Scan for printers">Scan</button>
+      </div>
+      <div class="row">
+        <button class="btn primary grow" id="connectBtn">Connect</button>
+        <button class="btn hidden" id="refreshBtn" title="Re-read printer & label">↻</button>
+      </div>
+      <div id="printerInfo" class="hidden" style="margin-top:12px">
+        <dl class="kv">
+          <dt>Battery</dt><dd id="iBattery"></dd>
+          <dt>Serial</dt><dd id="iSerial"></dd>
+          <dt>Firmware</dt><dd id="iFw"></dd>
+          <dt>Address</dt><dd id="iAddr" class="small"></dd>
+        </dl>
+      </div>
+      <div id="printerErr" class="err hidden"></div>
+    </div>
+
+    <div class="card" id="labelCard">
+      <h2>Loaded labels</h2>
+      <div id="labelNone" class="empty">Connect a printer to read the label roll.</div>
+      <div id="labelInfo" class="hidden">
+        <div style="font-weight:600" id="lName"></div>
+        <div class="small muted" id="lSize"></div>
+        <div style="margin-top:10px" class="row small"><span class="grow">Remaining</span><b id="lRemain"></b></div>
+        <div class="bar"><i id="lBar"></i></div>
+        <dl class="kv" style="margin-top:10px">
+          <dt>Type</dt><dd id="lType"></dd>
+          <dt>Printable</dt><dd id="lPrintable"></dd>
+          <dt>Barcode</dt><dd id="lBarcode"></dd>
+        </dl>
+        <div id="lWarn" class="warn hidden"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Saved labels</h2>
+      <div class="row">
+        <input type="text" id="designName" placeholder="Name this label" class="grow">
+        <button class="btn" id="saveDesign">Save</button>
+      </div>
+      <div class="designs" id="designList"></div>
+    </div>
+  </section>
+
+  <!-- ============ CENTER: editor ============ -->
+  <section class="col stage-wrap">
+    <div class="card" style="padding:10px">
+      <div class="toolbar">
+        <button class="btn" id="addText">＋ Text</button>
+        <div class="menu">
+          <button class="btn" id="emojiBtn">😀 Emoji</button>
+          <div class="menu-pop emoji-pop" id="emojiPop">
+            <input type="text" id="emojiInput" placeholder="Type or paste any emoji, Enter to add" style="margin-bottom:6px">
+            <div class="emoji-grid" id="emojiGrid"></div>
+          </div>
+        </div>
+        <div class="menu">
+          <button class="btn" id="fieldsBtn">⏱ Fields ▾</button>
+          <div class="menu-pop" id="fieldsPop"></div>
+        </div>
+        <button class="btn" id="addImage">🖼 Image</button>
+        <input type="file" id="imageFile" accept="image/*" class="hidden">
+        <span class="sep"></span>
+        <button class="btn" id="frameBtn" title="Draw a border around the label">▢ Frame</button>
+        <button class="btn" id="clearBtn">Clear</button>
+        <span class="sep"></span>
+        <span class="small muted">Size</span>
+        <select id="sizeSel" style="width:auto"></select>
+        <span id="customSize" class="row hidden" style="gap:4px">
+          <input type="number" id="customL" min="5" max="200" step="0.5" style="width:70px"> ×
+          <input type="number" id="customW" min="5" max="15" step="0.5" style="width:64px"> mm
+        </span>
+        <div class="spacer"></div>
+        <div class="seg" id="viewSeg"><button data-v="print" class="on">As printed</button><button data-v="color">Original</button></div>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="view"></canvas>
+      <div class="stage-info" id="stageInfo"></div>
+      <div class="stage-info-r" id="stageInfoR">Drop or paste images here</div>
+    </div>
+  </section>
+
+  <!-- ============ RIGHT: properties + print ============ -->
+  <section class="col">
+    <div class="card">
+      <h2>Print</h2>
+      <div class="row">
+        <div class="grow"><label class="f" style="margin-top:0">Copies</label><input type="number" id="copies" min="1" max="99" value="1"></div>
+        <div class="grow"><label class="f" style="margin-top:0">Density <span id="densityVal">3</span></label><input type="range" id="density" min="1" max="5" value="3"></div>
+      </div>
+      <div id="counterRow" class="hidden">
+        <label class="f">Next counter value <span class="muted">({n})</span></label>
+        <input type="number" id="counterNext" min="0" value="1">
+      </div>
+      <button class="btn primary big" id="printBtn" style="margin-top:12px">Print</button>
+      <div id="printMsg" class="small muted" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card" id="propsCard">
+      <h2>Element <span class="spacer"></span><span id="propsType" class="muted" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div id="propsNone" class="empty">Select an element on the label, or add one.</div>
+      <div id="propsText" class="hidden">
+        <textarea id="pText" rows="3"></textarea>
+        <label class="f">Font</label>
+        <select id="pFont"></select>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sm" id="pBold"><b>B</b></button>
+          <button class="btn sm" id="pItalic"><i>I</i></button>
+          <div class="seg" id="pAlign"><button data-a="left">⯇</button><button data-a="center">≡</button><button data-a="right">⯈</button></div>
+          <div class="spacer"></div>
+          <button class="btn sm" id="pFit" title="Largest size that fits the label, centered">Fit</button>
+        </div>
+        <label class="f">Size <span id="pSizeVal"></span></label>
+        <input type="range" id="pSize" min="8" max="400">
+        <div id="pEmojiRow" class="hidden">
+          <label class="f">Emoji</label>
+          <div class="seg" id="pEmojiMode"><button data-m="threshold">Sharp</button><button data-m="dither">Shaded</button></div>
+        </div>
+      </div>
+      <div id="propsImage" class="hidden">
+        <label class="f" style="margin-top:0">Width <span id="pWidthVal"></span></label>
+        <input type="range" id="pWidth" min="8" max="1200">
+      </div>
+      <div id="propsCommon" class="hidden">
+        <label class="f">Rendering</label>
+        <div class="seg" id="pMode"><button data-m="threshold">Sharp</button><button data-m="dither">Shaded</button></div>
+        <div id="pThreshRow">
+          <label class="f">Threshold <span id="pThreshVal"></span></label>
+          <input type="range" id="pThresh" min="20" max="240">
+        </div>
+        <div class="row" style="margin-top:12px; flex-wrap:wrap">
+          <button class="btn sm" id="pCenterH">↔ Center</button>
+          <button class="btn sm" id="pCenterV">↕ Center</button>
+          <button class="btn sm" id="pInvert" title="White on black">◐ Invert</button>
+          <button class="btn sm" id="pDup">Duplicate</button>
+          <button class="btn sm" id="pFront">To front</button>
+          <button class="btn sm danger" id="pDel">Delete</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- constants
+const DPI = 300, PX_MM = DPI / 25.4;
+let PRINTHEAD_PX = 178;
+const mm2px = mm => Math.round(mm * PX_MM);
+const EMOJI_FONTS = '"Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"';
+const FONTS = [
+  ["Sans", 'system-ui, "Noto Sans", "DejaVu Sans", sans-serif'],
+  ["Noto Sans", '"Noto Sans", sans-serif'],
+  ["DejaVu Sans", '"DejaVu Sans", sans-serif'],
+  ["Condensed", '"DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Narrow", sans-serif'],
+  ["Liberation Sans", '"Liberation Sans", Arial, sans-serif'],
+  ["Serif", '"DejaVu Serif", "Liberation Serif", Georgia, serif'],
+  ["Mono", '"DejaVu Sans Mono", "Noto Sans Mono", ui-monospace, monospace'],
+];
+const SIZES = [[40,12],[30,12],[22,12],[50,12],[75,12],[30,14],[40,14],[50,14],[30,15],[40,15],[50,15]];
+const FIELDS = [
+  ["Time", "{time}"], ["Time with seconds", "{time:s}"], ["Date", "{date}"], ["ISO date", "{iso}"],
+  ["Weekday", "{weekday}"], ["Date + 3 days", "{date+3}"], ["Date + 7 days", "{date+7}"],
+  ["Date + 30 days", "{date+30}"], ["Month", "{month}"], ["Year", "{year}"],
+  ["Counter", "{n}"], ["Counter (001)", "{n:3}"],
+];
+const EMOJI = ("😀 😂 😊 😍 🤩 😎 🤔 😴 🥳 😇 🙂 😉 😅 🤖 👻 💀 👍 👎 👋 🙏 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 ⭐ ✨ ⚡ 🔥 💧 ❄️ ☀️ 🌙 🌈 ☁️ " +
+  "🍎 🍌 🍇 🍓 🥕 🌶️ 🧀 🍞 🥚 🍕 🍔 🍪 🍰 ☕ 🍵 🍺 🍷 🥛 🧂 🍯 🥫 🧊 " +
+  "🏠 🔑 🔒 💡 🔋 🔌 🧰 🔧 🔨 🪛 📦 📁 📎 ✂️ 🖊️ 📌 📍 🏷️ 🎁 🛒 💊 🧪 🧴 🧽 🧻 " +
+  "📱 💻 🖨️ 📷 🎧 🎮 ⌚ 🕒 📅 ⏰ ⏳ " +
+  "🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐸 🐔 🐟 🌱 🌸 🌻 🌲 🍀 " +
+  "✅ ❌ ⚠️ ⛔ 🚫 ♻️ ➡️ ⬅️ ⬆️ ⬇️ ↩️ ➕ ➖ ❓ ❗ 💯 🆗 🆕 🔴 🟢 🔵 🟡").split(" ").filter(Boolean);
+
+// ---------------------------------------------------------------- state
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("niimbot." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("niimbot." + k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+let status = { connected: false };
+let design = store.get("current", null) || {
+  size: "auto", custom: [40, 12], frame: false,
+  elements: [{ id: uid(), type: "text", text: "Hello 👋", x: 236, y: 30, size: 80, font: 0, bold: true, italic: false, align: "center", mode: "threshold", threshold: 128, invert: false }],
+};
+let selectedId = null, view = "print";
+const images = new Map();           // element id -> HTMLImageElement
+const history = [], future = [];
+function uid() { return Math.random().toString(36).slice(2, 10); }
+
+// ---------------------------------------------------------------- label geometry
+function labelMM() {
+  if (design.size === "auto") {
+    const l = status.label;
+    if (l && l.length_mm) return [l.length_mm, l.width_mm];
+    return (status.model && status.model.default_label_mm) || [40, 12];
+  }
+  if (design.size === "custom") return design.custom;
+  return design.size.split("x").map(Number);
+}
+function labelPX() { const [l, w] = labelMM(); return [mm2px(l), mm2px(w)]; }
+
+// ---------------------------------------------------------------- fields
+function pad(n, w) { return String(n).padStart(w, "0"); }
+function fillFields(text, ctx) {
+  return text.replace(/\{([a-z]+)([+-]\d+)?(?::(\w+))?\}/gi, (m, name, off, arg) => {
+    const d = new Date(ctx.now.getTime() + (off ? +off * 86400000 : 0));
+    switch (name.toLowerCase()) {
+      case "time": return d.toLocaleTimeString([], arg === "s" ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
+      case "date": return d.toLocaleDateString();
+      case "iso": return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`;
+      case "weekday": return d.toLocaleDateString([], { weekday: arg === "short" ? "short" : "long" });
+      case "day": return String(d.getDate());
+      case "month": return d.toLocaleDateString([], { month: arg === "short" ? "short" : "long" });
+      case "year": return String(d.getFullYear());
+      case "n": return arg ? pad(ctx.counter, +arg || 1) : String(ctx.counter);
+      default: return m;
+    }
+  });
+}
+const usesCounter = () => design.elements.some(e => e.type === "text" && /\{n(:\w+)?\}/i.test(e.text));
+const usesClock = () => design.elements.some(e => e.type === "text" && /\{(time|date|iso|weekday|day|month|year)/i.test(e.text));
+
+// ---------------------------------------------------------------- rendering
+function fontCss(e) {
+  return `${e.italic ? "italic " : ""}${e.bold ? 700 : 400} ${e.size}px ${FONTS[e.font] ? FONTS[e.font][1] : FONTS[0][1]}, ${EMOJI_FONTS}`;
+}
+const measureCtx = document.createElement("canvas").getContext("2d");
+function textLayout(e, ctx) {
+  const lines = fillFields(e.text, ctx).split("\n");
+  measureCtx.font = fontCss(e);
+  const lh = e.size * 1.15;
+  const widths = lines.map(l => measureCtx.measureText(l).width);
+  const w = Math.max(1, ...widths), h = lines.length * lh;
+  const left = e.align === "center" ? e.x - w / 2 : e.align === "right" ? e.x - w : e.x;
+  return { lines, lh, w, h, left, top: e.y };
+}
+function bbox(e, ctx) {
+  if (e.type === "text") { const L = textLayout(e, ctx); return { x: L.left, y: L.top, w: L.w, h: L.h }; }
+  return { x: e.x, y: e.y, w: e.w, h: e.h };
+}
+const EMOJI_RE = /\p{Extended_Pictographic}(?:\uFE0F|\u20E3|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic}\uFE0F?)*|[\u{1F1E6}-\u{1F1FF}]{2}/gu;
+const hasEmoji = t => { EMOJI_RE.lastIndex = 0; return EMOJI_RE.test(t); };
+function segments(line) {          // [{t, emoji}]
+  const out = []; let last = 0; EMOJI_RE.lastIndex = 0;
+  for (const m of line.matchAll(EMOJI_RE)) {
+    if (m.index > last) out.push({ t: line.slice(last, m.index), emoji: false });
+    out.push({ t: m[0], emoji: true }); last = m.index + m[0].length;
+  }
+  if (last < line.length) out.push({ t: line.slice(last), emoji: false });
+  return out;
+}
+// draw one element in color onto ctx2d (label px space); part: "all" | "text" | "emoji"
+function drawElement(c, e, ctx, part = "all") {
+  if (e.type === "text") {
+    const L = textLayout(e, ctx);
+    c.font = fontCss(e); c.fillStyle = "#000"; c.textBaseline = "middle"; c.textAlign = "left";
+    L.lines.forEach((line, i) => {
+      const segs = segments(line), widths = segs.map(sg => c.measureText(sg.t).width);
+      const total = widths.reduce((a, b) => a + b, 0);
+      let x = e.align === "center" ? e.x - total / 2 : e.align === "right" ? e.x - total : e.x;
+      const y = L.top + L.lh * (i + .5);
+      segs.forEach((sg, k) => { if (part === "all" || (part === "emoji") === sg.emoji) c.fillText(sg.t, x, y); x += widths[k]; });
+    });
+  } else if (e.type === "image") {
+    const img = images.get(e.id);
+    if (img && img.complete) c.drawImage(img, e.x, e.y, e.w, e.h);
+  }
+}
+// rasterize the whole design to a 1-bit mask (1 = black)
+function rasterize(ctx) {
+  const [W, H] = labelPX();
+  const mask = new Uint8Array(W * H);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c = cv.getContext("2d", { willReadFrequently: true });
+  for (const e of design.elements) {
+    const bb = bbox(e, ctx);
+    const x0 = Math.max(0, Math.floor(bb.x) - 2), y0 = Math.max(0, Math.floor(bb.y) - 2);
+    const x1 = Math.min(W, Math.ceil(bb.x + bb.w) + 2), y1 = Math.min(H, Math.ceil(bb.y + bb.h) + 2);
+    if (x1 <= x0 || y1 <= y0) continue;
+    const bw = x1 - x0, bh = y1 - y0;
+    // text glyphs use the element's mode; emoji glyphs get their own (default shaded)
+    const layers = e.type === "text" && hasEmoji(fillFields(e.text, ctx))
+      ? [["text", e.mode, e.threshold], ["emoji", e.emojiMode || "dither", e.emojiThreshold ?? 160]]
+      : [["all", e.mode, e.threshold]];
+    const out = new Uint8Array(bw * bh);
+    for (const [part, mode, thr] of layers) {
+    c.clearRect(0, 0, W, H);
+    drawElement(c, e, ctx, part);
+    const d = c.getImageData(x0, y0, bw, bh).data;
+    const g = new Float32Array(bw * bh);
+    for (let i = 0; i < bw * bh; i++) {      // composite over white -> luminance
+      const a = d[i * 4 + 3] / 255;
+      const lum = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+      g[i] = 255 - a * (255 - lum);
+    }
+    if (mode === "dither") {                 // Floyd–Steinberg
+      for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+        const i = y * bw + x, old = g[i], nv = old < 128 ? 0 : 255, err = old - nv;
+        if (nv === 0) out[i] = 1;
+        if (x + 1 < bw) g[i + 1] += err * 7 / 16;
+        if (y + 1 < bh) { if (x > 0) g[i + bw - 1] += err * 3 / 16; g[i + bw] += err * 5 / 16; if (x + 1 < bw) g[i + bw + 1] += err / 16; }
+      }
+    } else {
+      const t = thr ?? 128;
+      for (let i = 0; i < bw * bh; i++) if (g[i] < t) out[i] = 1;
+    }
+    }
+    if (e.invert) {                          // white-on-black box
+      for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) mask[(y + y0) * W + x + x0] = out[y * bw + x] ? 0 : 1;
+    } else {
+      for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (out[y * bw + x]) mask[(y + y0) * W + x + x0] = 1;
+    }
+  }
+  if (design.frame) {
+    const t = 4, m = mm2px(0.8);
+    for (let y = m; y < H - m; y++) for (let x = m; x < W - m; x++)
+      if (x < m + t || x >= W - m - t || y < m + t || y >= H - m - t) mask[y * W + x] = 1;
+  }
+  return { mask, W, H };
+}
+function maskToCanvas({ mask, W, H }) {
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c = cv.getContext("2d"), im = c.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { const v = mask[i] ? 0 : 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+  c.putImageData(im, 0, 0);
+  return cv;
+}
+
+// ---------------------------------------------------------------- view canvas
+const viewCv = $("view"), vctx = viewCv.getContext("2d");
+let scale = 1, guides = [];
+function renderCtx() { return { now: new Date(), counter: +$("counterNext").value || 0 }; }
+function fitView() {
+  const [W, H] = labelPX(), st = $("stage");
+  const availW = st.clientWidth - 48, availH = st.clientHeight - 60;
+  scale = Math.max(.2, Math.min(availW / W, availH / H, 4));
+  const dpr = window.devicePixelRatio || 1;
+  viewCv.style.width = W * scale + "px"; viewCv.style.height = H * scale + "px";
+  viewCv.width = Math.round(W * scale * dpr); viewCv.height = Math.round(H * scale * dpr);
+  render();
+}
+function render() {
+  const [W, H] = labelPX(), dpr = window.devicePixelRatio || 1, ctx = renderCtx();
+  vctx.setTransform(1, 0, 0, 1, 0, 0);
+  vctx.fillStyle = "#fff"; vctx.fillRect(0, 0, viewCv.width, viewCv.height);
+  vctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  if (view === "print") {
+    vctx.imageSmoothingEnabled = false;
+    vctx.drawImage(maskToCanvas(rasterize(ctx)), 0, 0);
+  } else {
+    for (const e of design.elements) {
+      if (e.invert) { const b = bbox(e, ctx); vctx.fillStyle = "#000"; vctx.fillRect(b.x, b.y, b.w, b.h); vctx.save(); vctx.filter = "invert(1)"; drawElement(vctx, e, ctx); vctx.restore(); }
+      else drawElement(vctx, e, ctx);
+    }
+    if (design.frame) { const m = mm2px(.8); vctx.strokeStyle = "#000"; vctx.lineWidth = 4; vctx.strokeRect(m + 2, m + 2, W - 2 * m - 4, H - 2 * m - 4); }
+  }
+  // printable area
+  const l = status.label;
+  if (design.size === "auto" && l && l.printable_mm) {
+    const [x, y, w, h] = l.printable_mm.map(mm2px);
+    vctx.save(); vctx.setLineDash([6 / scale, 5 / scale]); vctx.strokeStyle = "rgba(47,111,222,.55)"; vctx.lineWidth = 1 / scale;
+    vctx.strokeRect(x, y, w, h); vctx.restore();
+  }
+  // guides
+  vctx.save(); vctx.strokeStyle = "#e5398b"; vctx.lineWidth = 1 / scale;
+  for (const g of guides) { vctx.beginPath(); if (g === "v") { vctx.moveTo(W / 2, 0); vctx.lineTo(W / 2, H); } else { vctx.moveTo(0, H / 2); vctx.lineTo(W, H / 2); } vctx.stroke(); }
+  vctx.restore();
+  // selection
+  const sel = selected();
+  if (sel) {
+    const b = bbox(sel, ctx), hs = 9 / scale;
+    vctx.save(); vctx.strokeStyle = "#2f6fde"; vctx.lineWidth = 1.5 / scale; vctx.setLineDash([4 / scale, 3 / scale]);
+    vctx.strokeRect(b.x - 2 / scale, b.y - 2 / scale, b.w + 4 / scale, b.h + 4 / scale);
+    vctx.setLineDash([]); vctx.fillStyle = "#fff";
+    vctx.fillRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs); vctx.strokeRect(b.x + b.w - hs / 2, b.y + b.h - hs / 2, hs, hs);
+    vctx.restore();
+  }
+  const [lm, wm] = labelMM();
+  $("stageInfo").textContent = `${+lm.toFixed(1)} × ${+wm.toFixed(1)} mm · ${W} × ${H} px @ ${DPI} dpi` + (H > PRINTHEAD_PX ? ` · ⚠ wider than printhead (${(PRINTHEAD_PX / PX_MM).toFixed(1)} mm)` : "");
+  $("counterRow").classList.toggle("hidden", !usesCounter());
+}
+
+// ---------------------------------------------------------------- selection & props
+const selected = () => design.elements.find(e => e.id === selectedId) || null;
+function select(id) { selectedId = id; syncProps(); render(); }
+function syncProps() {
+  const e = selected();
+  $("propsNone").classList.toggle("hidden", !!e);
+  $("propsText").classList.toggle("hidden", !e || e.type !== "text");
+  $("propsImage").classList.toggle("hidden", !e || e.type !== "image");
+  $("propsCommon").classList.toggle("hidden", !e);
+  $("propsType").textContent = e ? (e.type === "text" ? "Text" : "Image") : "";
+  if (!e) return;
+  if (e.type === "text") {
+    if (document.activeElement !== $("pText")) $("pText").value = e.text;
+    $("pFont").value = e.font; $("pSize").value = e.size; $("pSizeVal").textContent = `${Math.round(e.size)} px · ${(e.size / PX_MM).toFixed(1)} mm`;
+    $("pBold").classList.toggle("on", e.bold); $("pItalic").classList.toggle("on", e.italic);
+    [...$("pAlign").children].forEach(b => b.classList.toggle("on", b.dataset.a === e.align));
+    $("pEmojiRow").classList.toggle("hidden", !hasEmoji(e.text));
+    [...$("pEmojiMode").children].forEach(b => b.classList.toggle("on", b.dataset.m === (e.emojiMode || "dither")));
+  } else {
+    $("pWidth").value = e.w; $("pWidthVal").textContent = `${(e.w / PX_MM).toFixed(1)} mm`;
+  }
+  [...$("pMode").children].forEach(b => b.classList.toggle("on", b.dataset.m === e.mode));
+  $("pThreshRow").classList.toggle("hidden", e.mode === "dither");
+  $("pThresh").value = e.threshold ?? 128; $("pThreshVal").textContent = e.threshold ?? 128;
+  $("pInvert").classList.toggle("on", !!e.invert);
+}
+function changed(pushHist = true) {
+  if (pushHist) snapshot();
+  store.set("current", design);
+  syncProps(); render();
+}
+function snapshot() {
+  const s = JSON.stringify(design);
+  if (history[history.length - 1] !== s) { history.push(s); if (history.length > 80) history.shift(); future.length = 0; }
+}
+function undo() { if (history.length < 2) return; future.push(history.pop()); design = JSON.parse(history[history.length - 1]); loadImages(); changed(false); syncSize(); }
+function redo() { if (!future.length) return; const s = future.pop(); history.push(s); design = JSON.parse(s); loadImages(); changed(false); syncSize(); }
+
+function update(fn) { const e = selected(); if (!e) return; fn(e); changed(); }
+let textTimer;
+$("pText").addEventListener("input", ev => { const e = selected(); if (!e) return; e.text = ev.target.value; store.set("current", design); syncProps(); render(); clearTimeout(textTimer); textTimer = setTimeout(snapshot, 600); });
+$("pFont").addEventListener("change", ev => update(e => e.font = +ev.target.value));
+$("pSize").addEventListener("input", ev => { const e = selected(); if (!e) return; e.size = +ev.target.value; syncProps(); render(); });
+$("pSize").addEventListener("change", () => changed());
+$("pWidth").addEventListener("input", ev => { const e = selected(); if (!e) return; const r = e.h / e.w; e.w = +ev.target.value; e.h = e.w * r; syncProps(); render(); });
+$("pWidth").addEventListener("change", () => changed());
+$("pBold").onclick = () => update(e => e.bold = !e.bold);
+$("pItalic").onclick = () => update(e => e.italic = !e.italic);
+$("pAlign").onclick = ev => { const a = ev.target.closest("button")?.dataset.a; if (!a) return; update(e => { const b = bbox(e, renderCtx()); e.align = a; e.x = a === "left" ? b.x : a === "center" ? b.x + b.w / 2 : b.x + b.w; }); };
+$("pEmojiMode").onclick = ev => { const m = ev.target.closest("button")?.dataset.m; if (m) update(e => e.emojiMode = m); };
+$("pMode").onclick = ev => { const m = ev.target.closest("button")?.dataset.m; if (m) update(e => e.mode = m); };
+$("pThresh").addEventListener("input", ev => { const e = selected(); if (!e) return; e.threshold = +ev.target.value; syncProps(); render(); });
+$("pThresh").addEventListener("change", () => changed());
+$("pInvert").onclick = () => update(e => e.invert = !e.invert);
+$("pCenterH").onclick = () => update(e => { const [W] = labelPX(), b = bbox(e, renderCtx()); e.x += W / 2 - (b.x + b.w / 2); });
+$("pCenterV").onclick = () => update(e => { const [, H] = labelPX(), b = bbox(e, renderCtx()); e.y += H / 2 - (b.y + b.h / 2); });
+$("pDup").onclick = () => { const e = selected(); if (!e) return; const c = { ...e, id: uid(), x: e.x + 15, y: e.y + 15 }; if (e.type === "image") images.set(c.id, images.get(e.id)); design.elements.push(c); selectedId = c.id; changed(); };
+$("pFront").onclick = () => update(e => { design.elements = design.elements.filter(x => x !== e).concat(e); });
+$("pDel").onclick = () => removeSelected();
+$("pFit").onclick = () => update(e => fitText(e));
+function removeSelected() { if (!selectedId) return; design.elements = design.elements.filter(e => e.id !== selectedId); images.delete(selectedId); selectedId = null; changed(); }
+function fitText(e) {
+  const [W, H] = labelPX(), m = mm2px(1), ctx = renderCtx();
+  let lo = 6, hi = 600;
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); e.size = mid; const L = textLayout(e, ctx); if (L.w <= W - 2 * m && L.h <= H - 2 * m) lo = mid; else hi = mid - 1; }
+  e.size = lo; e.align = "center"; e.x = W / 2; e.y = (H - textLayout(e, ctx).h) / 2;
+}
+
+// ---------------------------------------------------------------- adding elements
+function addText(text, opts = {}) {
+  const [W, H] = labelPX();
+  const e = { id: uid(), type: "text", text, x: W / 2, y: 0, size: Math.round(H * .5), font: 0, bold: true, italic: false, align: "center", mode: "threshold", threshold: 128, invert: false, ...opts };
+  e.y = (H - textLayout(e, renderCtx()).h) / 2;
+  design.elements.push(e); selectedId = e.id; changed();
+  return e;
+}
+$("addText").onclick = () => { addText("Text"); $("pText").focus(); $("pText").select(); };
+function addImageFromBlob(blob) {
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const [W, H] = labelPX();
+      const maxSide = Math.max(W, H) * 2, k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      const src = cv.toDataURL("image/png");
+      const s = Math.min((W - 8) / cv.width, (H - 8) / cv.height);
+      const e = { id: uid(), type: "image", src, w: cv.width * s, h: cv.height * s, x: 0, y: 0, mode: "dither", threshold: 128, invert: false };
+      e.x = (W - e.w) / 2; e.y = (H - e.h) / 2;
+      const im = new Image(); im.onload = render; im.src = src; images.set(e.id, im);
+      design.elements.push(e); selectedId = e.id; changed();
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(blob);
+}
+function loadImages() {
+  for (const e of design.elements) if (e.type === "image" && !images.has(e.id)) { const im = new Image(); im.onload = render; im.src = e.src; images.set(e.id, im); }
+}
+$("addImage").onclick = () => $("imageFile").click();
+$("imageFile").onchange = ev => { const f = ev.target.files[0]; if (f) addImageFromBlob(f); ev.target.value = ""; };
+const stage = $("stage");
+stage.addEventListener("dragover", ev => { ev.preventDefault(); stage.classList.add("drop"); });
+stage.addEventListener("dragleave", () => stage.classList.remove("drop"));
+stage.addEventListener("drop", ev => { ev.preventDefault(); stage.classList.remove("drop"); const f = [...ev.dataTransfer.files].find(f => f.type.startsWith("image/")); if (f) addImageFromBlob(f); });
+document.addEventListener("paste", ev => {
+  if (isTyping()) return;
+  const item = [...(ev.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+  if (item) { ev.preventDefault(); addImageFromBlob(item.getAsFile()); return; }
+  const t = ev.clipboardData?.getData("text"); if (t) { ev.preventDefault(); fitText(addText(t)); changed(); }
+});
+
+// emoji
+const emojiGrid = $("emojiGrid");
+EMOJI.forEach(em => { const b = document.createElement("button"); b.textContent = em; b.onclick = () => insertEmoji(em); emojiGrid.appendChild(b); });
+function insertEmoji(em) {
+  const e = selected();
+  if (e && e.type === "text" && document.activeElement === $("pText")) insertAtCursor(em);
+  else { const [, H] = labelPX(); addText(em, { size: Math.round(H * .8), bold: false }); }
+  closeMenus();
+}
+$("emojiInput").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.value.trim()) { insertEmoji(ev.target.value.trim()); ev.target.value = ""; } });
+
+// fields
+FIELDS.forEach(([name, tok]) => {
+  const b = document.createElement("button");
+  b.innerHTML = `<span>${name}</span><code>${tok}</code>`;
+  b.onmousedown = ev => ev.preventDefault();       // keep textarea focus/cursor
+  b.onclick = () => {
+    const e = selected();
+    if (e && e.type === "text") insertAtCursor(tok); else addText(tok);
+    closeMenus();
+  };
+  $("fieldsPop").appendChild(b);
+});
+function insertAtCursor(s) {
+  const ta = $("pText"), e = selected(); if (!e) return;
+  const st = document.activeElement === ta ? ta.selectionStart : ta.value.length, en = document.activeElement === ta ? ta.selectionEnd : ta.value.length;
+  e.text = e.text.slice(0, st) + s + e.text.slice(en);
+  ta.value = e.text; ta.focus(); ta.selectionStart = ta.selectionEnd = st + s.length;
+  changed();
+}
+function closeMenus() { document.querySelectorAll(".menu-pop").forEach(p => p.classList.remove("open")); }
+function toggleMenu(pop) { const open = pop.classList.contains("open"); closeMenus(); if (!open) pop.classList.add("open"); }
+$("emojiBtn").onclick = ev => { ev.stopPropagation(); toggleMenu($("emojiPop")); $("emojiInput").focus(); };
+$("fieldsBtn").onclick = ev => { ev.stopPropagation(); toggleMenu($("fieldsPop")); };
+document.addEventListener("click", ev => { if (!ev.target.closest(".menu")) closeMenus(); });
+
+$("frameBtn").onclick = () => { design.frame = !design.frame; $("frameBtn").classList.toggle("on", design.frame); changed(); };
+$("clearBtn").onclick = () => { if (!design.elements.length || confirm("Remove everything from the label?")) { design.elements = []; selectedId = null; changed(); } };
+$("viewSeg").onclick = ev => { const v = ev.target.closest("button")?.dataset.v; if (!v) return; view = v; [...$("viewSeg").children].forEach(b => b.classList.toggle("on", b.dataset.v === v)); render(); };
+
+// ---------------------------------------------------------------- size selector
+function buildSizeSel() {
+  const sel = $("sizeSel"), l = status.label;
+  const autoName = l && l.length_mm ? `Loaded roll (${l.length_mm}×${l.width_mm})` : "Loaded roll (auto)";
+  sel.innerHTML = `<option value="auto">${autoName}</option>` + SIZES.map(([a, b]) => `<option value="${a}x${b}">${a} × ${b} mm</option>`).join("") + `<option value="custom">Custom…</option>`;
+  sel.value = design.size;
+}
+function syncSize() {
+  buildSizeSel();
+  $("customSize").classList.toggle("hidden", design.size !== "custom");
+  $("customL").value = design.custom[0]; $("customW").value = design.custom[1];
+  $("frameBtn").classList.toggle("on", design.frame);
+  fitView();
+}
+$("sizeSel").onchange = ev => { design.size = ev.target.value; changed(); syncSize(); };
+["customL", "customW"].forEach(id => $(id).addEventListener("change", () => { design.custom = [+$("customL").value || 40, +$("customW").value || 12]; changed(); fitView(); }));
+
+// ---------------------------------------------------------------- canvas interaction
+let drag = null;
+function toLabel(ev) { const r = viewCv.getBoundingClientRect(); return [(ev.clientX - r.left) / scale, (ev.clientY - r.top) / scale]; }
+viewCv.addEventListener("pointerdown", ev => {
+  const [x, y] = toLabel(ev), ctx = renderCtx(), sel = selected();
+  if (sel) {   // resize handle?
+    const b = bbox(sel, ctx), hs = 12 / scale;
+    if (Math.abs(x - (b.x + b.w)) < hs && Math.abs(y - (b.y + b.h)) < hs) {
+      drag = { mode: "resize", e: sel, x0: x, y0: y, b, size: sel.size, w: sel.w, h: sel.h };
+      viewCv.setPointerCapture(ev.pointerId); return;
+    }
+  }
+  const hit = [...design.elements].reverse().find(e => { const b = bbox(e, ctx); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; });
+  select(hit ? hit.id : null);
+  if (hit) { drag = { mode: "move", e: hit, x0: x, y0: y, ex: hit.x, ey: hit.y, moved: false }; viewCv.setPointerCapture(ev.pointerId); }
+});
+viewCv.addEventListener("pointermove", ev => {
+  const [x, y] = toLabel(ev);
+  if (!drag) {
+    const sel = selected(); let cur = "default";
+    if (sel) { const b = bbox(sel, renderCtx()), hs = 12 / scale; if (Math.abs(x - (b.x + b.w)) < hs && Math.abs(y - (b.y + b.h)) < hs) cur = "nwse-resize"; }
+    if (cur === "default" && design.elements.some(e => { const b = bbox(e, renderCtx()); return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; })) cur = "move";
+    viewCv.style.cursor = cur; return;
+  }
+  const e = drag.e, [W, H] = labelPX();
+  if (drag.mode === "move") {
+    e.x = drag.ex + x - drag.x0; e.y = drag.ey + y - drag.y0; drag.moved = true;
+    guides = [];
+    const b = bbox(e, renderCtx()), snap = 6 / scale * 1.5;
+    if (Math.abs(b.x + b.w / 2 - W / 2) < snap) { e.x += W / 2 - (b.x + b.w / 2); guides.push("v"); }
+    if (Math.abs(b.y + b.h / 2 - H / 2) < snap) { e.y += H / 2 - (b.y + b.h / 2); guides.push("h"); }
+  } else {
+    const k = Math.max(.05, Math.max((x - drag.b.x) / drag.b.w, (y - drag.b.y) / drag.b.h));
+    if (e.type === "text") e.size = Math.max(6, drag.size * k);
+    else { e.w = Math.max(4, drag.w * k); e.h = Math.max(4, drag.h * k); }
+  }
+  syncProps(); render();
+});
+viewCv.addEventListener("pointerup", () => { if (drag) { guides = []; changed(); drag = null; } });
+viewCv.addEventListener("dblclick", () => { if (selected()?.type === "text") { $("pText").focus(); $("pText").select(); } });
+
+function isTyping() { const a = document.activeElement; return a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && a.type !== "range") || a.isContentEditable); }
+document.addEventListener("keydown", ev => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "p") { ev.preventDefault(); doPrint(); return; }
+  if (isTyping()) return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y") { ev.preventDefault(); redo(); return; }
+  if (ev.key === "Delete" || ev.key === "Backspace") { if (selectedId) { ev.preventDefault(); removeSelected(); } return; }
+  if (ev.key === "Escape") { select(null); closeMenus(); return; }
+  const step = ev.shiftKey ? 10 : 1, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+  if (d && selected()) { ev.preventDefault(); update(e => { e.x += d[0]; e.y += d[1]; }); }
+});
+
+// ---------------------------------------------------------------- saved designs
+function designs() { return store.get("designs", {}); }
+function renderDesigns() {
+  const list = $("designList"), ds = designs(), names = Object.keys(ds).sort((a, b) => a.localeCompare(b));
+  list.innerHTML = names.length ? "" : `<div class="empty">No saved labels yet.</div>`;
+  for (const n of names) {
+    const row = document.createElement("div"); row.className = "d";
+    const s = document.createElement("span"); s.textContent = n; s.title = "Load"; s.onclick = () => { design = JSON.parse(JSON.stringify(ds[n])); images.clear(); loadImages(); selectedId = null; $("designName").value = n; changed(); syncSize(); toast(`Loaded “${n}”`); };
+    const del = document.createElement("button"); del.className = "btn sm danger"; del.textContent = "✕"; del.title = "Delete";
+    del.onclick = () => { if (confirm(`Delete “${n}”?`)) { const d = designs(); delete d[n]; store.set("designs", d); renderDesigns(); } };
+    row.append(s, del); list.appendChild(row);
+  }
+}
+$("saveDesign").onclick = () => {
+  const n = $("designName").value.trim(); if (!n) { $("designName").focus(); return; }
+  const d = designs(); d[n] = design;
+  toast(store.set("designs", d) ? `Saved “${n}”` : "Couldn't save (browser storage full?)"); renderDesigns();
+};
+
+// ---------------------------------------------------------------- printer API
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
+  if (j.connected !== undefined) applyStatus(j);
+  if (!r.ok || j.ok === false) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+function applyStatus(s) {
+  const prevLabel = JSON.stringify(status.label);
+  status = s;
+  if (s.model) PRINTHEAD_PX = s.model.printhead_px;
+  $("connDot").className = "dot " + (s.busy ? "busy" : s.connected ? "ok" : s.error ? "err" : "");
+  $("connText").textContent = s.busy ? "Printing…" : s.connected ? (s.info?.serial ? `Connected · ${s.info.serial}` : "Connected") : "Not connected";
+  $("connectBtn").textContent = s.connected ? "Disconnect" : "Connect";
+  $("connectBtn").classList.toggle("primary", !s.connected);
+  $("refreshBtn").classList.toggle("hidden", !s.connected);
+  $("printerInfo").classList.toggle("hidden", !s.connected || !s.info);
+  if (s.info) {
+    const b = s.info.battery ?? 0;
+    $("iBattery").innerHTML = `<span class="battery">${[1, 2, 3, 4].map(i => `<i class="${i <= b ? "on" : ""}"></i>`).join("")}</span> ${b}/4`;
+    $("iSerial").textContent = s.info.serial; $("iFw").textContent = `${s.info.firmware} / hw ${s.info.hardware}`; $("iAddr").textContent = s.info.address;
+  }
+  $("printerErr").classList.toggle("hidden", !s.error); $("printerErr").textContent = s.error || "";
+  const l = s.label;
+  $("labelNone").classList.toggle("hidden", !!(s.connected && l));
+  $("labelNone").textContent = s.connected ? "No RFID label roll detected." : "Connect a printer to read the label roll.";
+  $("labelInfo").classList.toggle("hidden", !(s.connected && l));
+  if (l) {
+    $("lName").textContent = l.name || "Unknown label";
+    $("lSize").textContent = l.length_mm ? `${l.length_mm} × ${l.width_mm} mm${l.source ? ` · size from ${l.source}` : ""}` : "Size unknown — pick one in the editor";
+    $("lRemain").textContent = `${l.remaining} / ${l.total}`;
+    $("lBar").style.width = `${l.total ? 100 * l.remaining / l.total : 0}%`;
+    $("lType").textContent = l.type; $("lBarcode").textContent = l.barcode;
+    $("lPrintable").textContent = l.printable_mm ? `${l.printable_mm[2]} × ${l.printable_mm[3]} mm` : "—";
+    $("lWarn").classList.toggle("hidden", l.compatible !== false);
+    $("lWarn").textContent = "⚠ This label isn't listed as compatible with the D11_H.";
+  }
+  if (JSON.stringify(status.label) !== prevLabel) { buildSizeSel(); if (design.size === "auto") fitView(); }
+  $("printBtn").disabled = !!s.busy;
+}
+$("scanBtn").onclick = async () => {
+  const b = $("scanBtn"); b.disabled = true; b.textContent = "Scanning…";
+  try {
+    const { printers } = await api("/api/scan");
+    const sel = $("printerSel"), cur = sel.value;
+    sel.innerHTML = `<option value="">Auto-detect (D11_H)</option>` + printers.map(p => `<option value="${p.address}">${p.name}${p.rssi != null ? ` · ${p.rssi} dBm` : ""}</option>`).join("");
+    if ([...sel.options].some(o => o.value === cur)) sel.value = cur; else if (printers.length) sel.value = printers[0].address;
+    toast(printers.length ? `Found ${printers.length} printer${printers.length > 1 ? "s" : ""}` : "No printers found — is it switched on?");
+  } catch (e) { toast(e.message); }
+  b.disabled = false; b.textContent = "Scan";
+};
+$("connectBtn").onclick = async () => {
+  const b = $("connectBtn"); b.disabled = true;
+  try {
+    if (status.connected) { await api("/api/disconnect", {}); toast("Disconnected"); }
+    else { b.textContent = "Connecting…"; await api("/api/connect", { address: $("printerSel").value }); store.set("printer", $("printerSel").value); toast("Connected"); }
+  } catch (e) { toast(e.message); }
+  b.disabled = false; applyStatus(status);
+};
+$("refreshBtn").onclick = async () => { try { await api("/api/refresh", {}); toast("Refreshed"); } catch (e) { toast(e.message); } };
+$("density").oninput = ev => { $("densityVal").textContent = ev.target.value; store.set("density", +ev.target.value); };
+
+let printing = false;
+async function doPrint() {
+  if (printing) return;
+  if (!status.connected) { toast("Connect a printer first"); return; }
+  if (!design.elements.length && !design.frame) { toast("The label is empty"); return; }
+  const [, H] = labelPX();
+  if (H > PRINTHEAD_PX) { toast(`Label is wider than the printhead (${(PRINTHEAD_PX / PX_MM).toFixed(1)} mm)`); return; }
+  printing = true; $("printBtn").disabled = true;
+  const copies = Math.max(1, +$("copies").value || 1), density = +$("density").value;
+  const perCopy = usesCounter();                  // each copy differs -> separate jobs
+  try {
+    const jobs = perCopy ? copies : 1;
+    for (let i = 0; i < jobs; i++) {
+      $("printMsg").textContent = jobs > 1 ? `Printing ${i + 1} of ${jobs}…` : "Printing…";
+      const ctx = renderCtx();
+      const png = maskToCanvas(rasterize(ctx)).toDataURL("image/png");
+      await api("/api/print", { png, copies: perCopy ? 1 : copies, density });
+      if (perCopy) { $("counterNext").value = ctx.counter + 1; store.set("counter", ctx.counter + 1); }
+    }
+    $("printMsg").textContent = `Printed ${copies} label${copies > 1 ? "s" : ""} at ${new Date().toLocaleTimeString()}`;
+    toast("Printed ✓");
+  } catch (e) { $("printMsg").textContent = ""; toast("Print failed: " + e.message); }
+  printing = false; $("printBtn").disabled = false; render();
+}
+$("printBtn").onclick = doPrint;
+
+// ---------------------------------------------------------------- misc
+let toastTimer;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600); }
+
+FONTS.forEach(([n], i) => $("pFont").insertAdjacentHTML("beforeend", `<option value="${i}">${n}</option>`));
+$("density").value = store.get("density", 3); $("densityVal").textContent = $("density").value;
+$("counterNext").value = store.get("counter", 1);
+$("counterNext").addEventListener("change", ev => { store.set("counter", +ev.target.value); render(); });
+const lastPrinter = store.get("printer", "");
+if (lastPrinter) $("printerSel").insertAdjacentHTML("beforeend", `<option value="${lastPrinter}" selected>${lastPrinter}</option>`);
+window.addEventListener("resize", fitView);
+setInterval(() => { if (usesClock() && !drag) render(); }, 1000);
+let pollN = 0;
+setInterval(() => { pollN++; if (!printing) api(`/api/status${status.connected && pollN % 3 === 0 ? "?poll=1" : ""}`).catch(() => {}); }, 5000);
+
+loadImages(); snapshot(); syncSize(); syncProps(); renderDesigns();
+document.fonts?.ready.then(fitView);
+api("/api/status").catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14">
+  <rect width="900" height="250" fill="#ffffff"/>
+  <g font-family="ui-monospace, DejaVu Sans Mono, monospace" font-size="15" text-anchor="middle">
+    <rect x="20"  y="40" width="120" height="56" fill="#e9eefb" stroke="#2f6fde"/><text x="80"  y="74">55 55</text>
+    <rect x="140" y="40" width="90"  height="56" fill="#fdf1e3" stroke="#b7791f"/><text x="185" y="74">CMD</text>
+    <rect x="230" y="40" width="90"  height="56" fill="#fdf1e3" stroke="#b7791f"/><text x="275" y="74">LEN</text>
+    <rect x="320" y="40" width="280" height="56" fill="#edf7f1" stroke="#2e8b57"/><text x="460" y="74">DATA[LEN]</text>
+    <rect x="600" y="40" width="110" height="56" fill="#f3f0fa" stroke="#7a4fd0"/><text x="655" y="74">XOR</text>
+    <rect x="710" y="40" width="120" height="56" fill="#e9eefb" stroke="#2f6fde"/><text x="770" y="74">AA AA</text>
+  </g>
+  <g font-size="12" fill="#555" text-anchor="middle">
+    <text x="80" y="116">header</text><text x="185" y="116">1 byte</text><text x="275" y="116">1 byte</text>
+    <text x="460" y="116">0–255 bytes</text><text x="655" y="116">CMD ^ LEN ^ DATA…</text><text x="770" y="116">footer</text>
+  </g>
+  <text x="20" y="160" font-weight="700">Example — GET_INFO(battery):</text>
+  <text x="20" y="184" font-family="ui-monospace, DejaVu Sans Mono, monospace" font-size="14">→ 55 55 40 01 0A 4B AA AA      40^01^0A = 4B</text>
+  <text x="20" y="208" font-family="ui-monospace, DejaVu Sans Mono, monospace" font-size="14">← 55 55 4A 01 04 4F AA AA      response code 0x40+key = 0x4A, battery = 4/4</text>
+  <text x="20" y="236" font-size="12" fill="#555">Only the CONNECT packet is sent with an extra 0x03 prefix byte. One GATT characteristic carries both directions (write + notify).</text>
+</svg>

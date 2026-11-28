@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14">
+  <rect width="900" height="330" fill="#ffffff"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+  <!-- browser -->
+  <rect x="20" y="40" width="210" height="190" rx="12" fill="#eef3fc" stroke="#2f6fde"/>
+  <text x="125" y="66" text-anchor="middle" font-weight="700">Browser</text>
+  <text x="125" y="86" text-anchor="middle" fill="#555" font-size="12">static/index.html</text>
+  <text x="40" y="116" font-size="13">• label editor (canvas, 300 dpi)</text>
+  <text x="40" y="138" font-size="13">• fonts, emoji, images</text>
+  <text x="40" y="160" font-size="13">• fields: {time} {date+7} {n}</text>
+  <text x="40" y="182" font-size="13">• 1-bit raster (threshold /</text>
+  <text x="52" y="200" font-size="13">Floyd–Steinberg)</text>
+  <!-- server -->
+  <rect x="300" y="40" width="210" height="190" rx="12" fill="#f3f0fa" stroke="#7a4fd0"/>
+  <text x="405" y="66" text-anchor="middle" font-weight="700">webui.py</text>
+  <text x="405" y="86" text-anchor="middle" fill="#555" font-size="12">stdlib HTTP server :8000</text>
+  <text x="320" y="116" font-size="13">GET  /api/status, /api/scan</text>
+  <text x="320" y="138" font-size="13">POST /api/connect</text>
+  <text x="320" y="160" font-size="13">POST /api/print  (PNG)</text>
+  <text x="320" y="182" font-size="13">PrinterManager: one</text>
+  <text x="320" y="200" font-size="13">connection + cached state</text>
+  <!-- library -->
+  <rect x="580" y="40" width="210" height="190" rx="12" fill="#edf7f1" stroke="#2e8b57"/>
+  <text x="685" y="66" text-anchor="middle" font-weight="700">niimbot.py</text>
+  <text x="685" y="86" text-anchor="middle" fill="#555" font-size="12">bleak + Pillow</text>
+  <text x="600" y="116" font-size="13">• packet framing / parsing</text>
+  <text x="600" y="138" font-size="13">• info, RFID, heartbeat</text>
+  <text x="600" y="160" font-size="13">• print job state machine</text>
+  <text x="600" y="182" font-size="13">• row encoding + RLE</text>
+  <text x="600" y="200" font-size="13">• label lookup + cache</text>
+  <!-- printer -->
+  <rect x="820" y="80" width="64" height="110" rx="14" fill="#fafafa" stroke="#888"/>
+  <text x="852" y="130" text-anchor="middle" font-weight="700" font-size="13">D11_H</text>
+  <text x="852" y="148" text-anchor="middle" fill="#555" font-size="11">printer</text>
+  <!-- cloud -->
+  <rect x="580" y="262" width="210" height="50" rx="25" fill="#fff8ec" stroke="#b7791f"/>
+  <text x="685" y="284" text-anchor="middle" font-weight="600" font-size="13">print.niimbot.com</text>
+  <text x="685" y="301" text-anchor="middle" fill="#555" font-size="11">barcode → label size (cached)</text>
+  <!-- arrows -->
+  <line x1="232" y1="135" x2="296" y2="135" stroke="#555" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="264" y="125" text-anchor="middle" font-size="11" fill="#555">HTTP</text>
+  <line x1="512" y1="135" x2="576" y2="135" stroke="#555" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="544" y="125" text-anchor="middle" font-size="11" fill="#555">import</text>
+  <line x1="792" y1="135" x2="816" y2="135" stroke="#555" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="804" y="118" text-anchor="middle" font-size="11" fill="#555">BLE</text>
+  <line x1="685" y1="232" x2="685" y2="258" stroke="#555" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <text x="20" y="270" font-size="12" fill="#555">CLI path: python niimbot.py text "Hello" → niimbot.py → printer</text>
+  <text x="20" y="290" font-size="12" fill="#555">Web path: browser renders → webui.py → niimbot.py → printer</text>
+</svg>

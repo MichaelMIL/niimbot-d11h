@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13">
+  <rect width="900" height="260" fill="#ffffff"/>
+  <!-- scale: 18 px per mm, label 40x12 -->
+  <rect x="60" y="40" width="720" height="216" rx="14" fill="#fff" stroke="#333" stroke-width="1.5" transform="scale(1 0.8) translate(0 10)"/>
+  <rect x="78" y="45.3" width="696.6" height="164.2" fill="#eef3fc" stroke="#2f6fde" stroke-dasharray="6 4"/>
+  <text x="426" y="120" text-anchor="middle" font-weight="700" fill="#2f6fde">printable 38.7 × 11.4 mm at (1, 0.3)</text>
+  <text x="426" y="142" text-anchor="middle" fill="#555">editableRegion from print.niimbot.com</text>
+  <text x="420" y="34" text-anchor="middle" font-weight="700">T12*40-155WHITE · barcode 01222281 · 186 labels · gap</text>
+  <line x1="60" y1="228" x2="780" y2="228" stroke="#555"/><line x1="60" y1="222" x2="60" y2="234" stroke="#555"/><line x1="780" y1="222" x2="780" y2="234" stroke="#555"/>
+  <text x="420" y="248" text-anchor="middle" fill="#555">40 mm = 472 px @ 300 dpi (feed direction)</text>
+  <line x1="800" y1="40" x2="800" y2="213" stroke="#555"/><line x1="794" y1="40" x2="806" y2="40" stroke="#555"/><line x1="794" y1="213" x2="806" y2="213" stroke="#555"/>
+  <text x="812" y="122" fill="#555">12 mm</text><text x="812" y="140" fill="#555">142 px</text>
+</svg>

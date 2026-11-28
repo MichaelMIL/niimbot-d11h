@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="13">
+  <rect width="900" height="300" fill="#ffffff"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+  <text x="20" y="28" font-weight="700">1. You design landscape</text>
+  <rect x="20" y="60" width="300" height="90" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
+  <text x="170" y="115" text-anchor="middle" font-size="34" font-weight="800">Hello</text>
+  <text x="170" y="172" text-anchor="middle" fill="#555">40 mm (472 px) × 12 mm (142 px)</text>
+  <line x1="340" y1="105" x2="410" y2="105" stroke="#555" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="375" y="95" text-anchor="middle" fill="#555">rotate 90°</text>
+  <text x="430" y="28" font-weight="700">2. Sent as rows</text>
+  <rect x="440" y="45" width="90" height="236" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
+  <text x="485" y="163" text-anchor="middle" font-size="34" font-weight="800" transform="rotate(-90 485 163)">Hello</text>
+  <g stroke="#2f6fde" stroke-width="1"><line x1="440" y1="60" x2="530" y2="60"/><line x1="440" y1="70" x2="530" y2="70"/><line x1="440" y1="80" x2="530" y2="80"/></g>
+  <text x="545" y="64" fill="#2f6fde">row 0 = right edge of design</text>
+  <text x="545" y="84" fill="#555">142 columns ≤ 178-dot printhead</text>
+  <text x="545" y="104" fill="#555">472 rows along the feed</text>
+  <text x="545" y="150" font-weight="700">3. Printer behaviour (measured)</text>
+  <text x="545" y="172" fill="#555">• rows beyond the label length are dropped</text>
+  <text x="545" y="192" fill="#555">  (50 mm ruler on 40 mm label → 10–50 visible)</text>
+  <text x="545" y="212" fill="#555">• the outermost ~0.3 mm at the edges is lost</text>
+  <text x="545" y="232" fill="#555">  → default 1 mm margin</text>
+  <text x="545" y="256" fill="#555">Cloud record agrees: printDirection = 90</text>
+</svg>
