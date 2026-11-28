@@ -92,3 +92,7 @@ ble_printer/
 ## Credits
 
 The basic Niimbot packet framing is documented by the community projects [NiimBlue](https://printers.niim.blue/) and `niimprint`. Their notes on the Niimbot cloud API were used for the label lookup. Everything here was checked against this D11_H.
+
+## License
+
+[MIT](LICENSE) © 2026 MichaelMil. This covers the code, docs, diagrams and screenshots. `docs/images/device-d11h.png` is Niimbot's product photo and remains theirs. "Niimbot" is a trademark of its owner; this project is not affiliated with Niimbot.
