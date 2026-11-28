@@ -13,7 +13,7 @@ A Python library, a command-line tool and a web-based label editor for the **Nii
 | | |
 |---|---|
 | 🐍 **[Python library & CLI](docs/python-library.md)** | `with Printer() as p: p.print_text("Hello")`: text, images, printer and roll info |
-| 🖥️ **[Label Studio web tool](docs/webtool.md)** | browser editor with emoji, live date/time fields, images, saved labels, roll status. Runs [online](https://michaelmil.github.io/niimbot-d11h/) over Web Bluetooth or through `webui.py`, phones included |
+| 🖥️ **[Label Studio web tool](docs/webtool.md)** | browser editor with emoji, live date/time fields, QR codes and barcodes, templates, batch printing from a list, images, saved labels, roll status. Runs [online](https://michaelmil.github.io/niimbot-d11h/) over Web Bluetooth or through `webui.py`, phones included |
 | 🔬 **[Protocol & reverse engineering](docs/protocol.md)** | how it was worked out, packet format, commands, print sequence, cloud lookup |
 | 🛠️ **[Troubleshooting](docs/troubleshooting.md)** | beeping, "not found", cut-off edges, … |
 | 🎞️ **[Presentation (PDF)](docs/presentation.pdf)** | 19 slides: how we got control of the device, and what was built. Also as editable [PowerPoint](docs/presentation.pptx) (with speaker notes) and [HTML](docs/presentation.html) (open locally; arrow keys to navigate) |
@@ -64,6 +64,7 @@ No Python needed for the web tool: the [online version](https://michaelmil.githu
 5. **Niimbot cloud lookup**: roll barcode → name, size, printable area and compatible printers.
 6. **Label Studio** ([`webui.py`](webui.py) + [`static/index.html`](static/index.html)):
    - WYSIWYG editor with emoji and live fields (`{time}`, `{date+7}`, `{n}`…)
+   - QR codes and barcodes (Code 128, EAN-13), templates, batch printing from a list
    - images, saved designs, dark mode, phone layout
    - printer and roll panels
    - two connection paths: **Direct Bluetooth** ([`static/niimbot-ble.js`](static/niimbot-ble.js), a JavaScript port of the driver, published on GitHub Pages) or **via the server**
@@ -77,6 +78,7 @@ ble_printer/
 ├── webui.py            # web tool server (stdlib only)
 ├── static/index.html   # web tool front-end (no external dependencies)
 ├── static/niimbot-ble.js  # Web Bluetooth driver (direct mode, GitHub Pages)
+├── static/codes.js        # QR code, Code 128 and EAN-13 encoders
 ├── .github/workflows/pages.yml  # publishes static/ + docs/ to GitHub Pages
 ├── requirements.txt    # bleak, pillow
 ├── CHANGELOG.md        # web tool versions (shown on the page)

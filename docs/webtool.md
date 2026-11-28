@@ -64,6 +64,8 @@ Then open the page, press **Scan** (or leave it on *Auto-detect*), and press **C
 | **😀 Emoji** | picker with 134 common emoji, plus a box to paste *any* emoji |
 | **⏱ Fields** | insert live fields (see below) at the cursor |
 | **🖼 Image** | add a picture; you can also **drag-and-drop** or **paste** one |
+| **▦ Code** | QR code, Code 128 or EAN-13 barcode ([details](#qr-codes-and-barcodes)) |
+| **📋 Templates** | ready-made layouts for the current label size ([list](#templates)) |
 | **▢ Frame** | border around the label |
 | **Size** | *Loaded roll* (auto), presets from 22×12 to 75×12 / 50×15, or custom |
 | **As printed / Original** | 1-bit preview at 300 dpi, or the colour design |
@@ -83,7 +85,8 @@ On the label: **drag** to move, drag the **corner handle** to resize, and elemen
 - **Emoji**: *Sharp* (black/white threshold) or *Shaded* (dithered). Emoji inside text are drawn on their own layer, so the words stay crisp while the emoji keep their shading.
 - **Rendering**: *Sharp* with an adjustable threshold, or *Shaded* (Floyd–Steinberg dithering, the default for images).
 - **↔ / ↕ Center**, **Invert** (white on black), **Duplicate**, **To front**, **Delete**.
-- **Print**: copies, density 1–5 (remembered), and the counter's next value when the design uses `{n}`.
+- **Code**: data (fields allowed), type, error-correction level (QR) or text under the bars (barcodes), width and height, plus the module size in printer dots, with a warning when it's too small to scan.
+- **Print**: copies, density 1–5 (remembered), the counter's next value when the design uses `{n}`, and **☰ List…** for [batch printing](#batch-printing-from-a-list). During a multi-label run the button turns into **Stop**.
 
 <br clear="right">
 
@@ -103,10 +106,52 @@ Fields are placeholders inside text. They update live in the preview and are fil
 | `{iso+30}` | ISO date in 30 days |
 | `{day}` `{month}` `{month:short}` `{year}` | 27 · November · Nov · 2026 |
 | `{n}` / `{n:3}` | counter: 7 / 007 |
+| `{list}` / `{list:2}` | the current line of the batch list / its 2nd column |
 
 Any day offset works, not just the menu entries. With `{n}`, each copy is printed as its own job and the counter goes up by one per label.
 
 <br clear="right">
+
+## QR codes and barcodes
+
+![QR code, templates and batch list](images/webtool-codes-templates.png)
+
+**▦ Code** adds a QR code (links, Wi-Fi, any text including emoji and non-Latin scripts), a Code 128 barcode (letters and digits), or an EAN-13 product barcode (12 digits, check digit added; a 13th digit is verified). The encoders are in [`static/codes.js`](../static/codes.js), with no libraries. They were checked with the zxing barcode reader, including codes cut from rendered labels.
+
+- Modules are drawn as whole printer dots, so codes stay sharp. The panel shows the module size: aim for **≥ 3 dots (0.25 mm)** for QR codes and **≥ 2 dots** for barcodes. Smaller is flagged as hard to scan.
+- On a 12 mm label a QR code is about 10 mm square: up to ~50 characters at level M scan comfortably. For longer data use level L or a shorter link.
+- The data can contain fields: `Box {n:3}` gives Box 001, Box 002…; `{list}` gives one code per list line.
+- Invalid data (letters in an EAN-13, a wrong check digit) shows a crossed box and an error, and printing is refused until it's fixed.
+- A Wi-Fi QR code uses `WIFI:T:WPA;S:<network>;P:<password>;;`.
+
+## Templates
+
+**📋 Templates** replaces the label with a ready-made layout, sized for the current label. Then edit the texts.
+
+| Template | What's on it |
+|---|---|
+| Name tag | one big text |
+| Food · use by | 🍲, "Leftovers", `Use by {date+3}` |
+| Storage box | emoji + text |
+| Cable flag | the same text on both halves, for wrapping around a cable |
+| Wi-Fi QR | QR code to join a network, with its name |
+| Link QR | QR code + caption |
+| Asset tag | Code 128 barcode and `Asset #{n:4}`; the number goes up with each label |
+| Date stamp | `{weekday}` over `{date}` |
+| Return address | two left-aligned lines |
+| Names from a list | `{list}`, with a sample list filled in |
+
+## Batch printing from a list
+
+Press **☰ List…** in the Print card and enter one label per line. Use `{list}` in a text or code for the whole line, or `{list:1}`, `{list:2}`… for columns. Columns are separated by commas, or by tabs when you paste from a spreadsheet. ◀ ▶ step the preview through the lines. **Print** then prints every line (× copies) and the button becomes **Stop**. The list is remembered in the browser.
+
+```text
+Alice,Room 1
+Bob,Room 2
+Charlie,Room 3
+```
+
+With `{list:1}` big and `{list:2}` small, that prints three name labels.
 
 ## Emoji and images
 
@@ -173,4 +218,5 @@ EOF
 - **One connection at a time.** While one browser, the server, the CLI or the Niimbot app is connected, nothing else can reach the printer. Press *Disconnect* first. Switching the page from *Via server* to *Direct Bluetooth* disconnects the server for you.
 - The printer **powers itself off** when idle. Wake it with the button, then reconnect.
 - The **printer's button can't be read** over Bluetooth, so it can't trigger prints ([details](protocol.md#19-the-button-negative-result)).
+- **Reconnecting** (Direct Bluetooth): the page keeps the chosen printer, so **Reconnect** and **Print** reconnect without the Bluetooth dialog, and a dropped printer is reconnected when it comes back. On browsers that remember Bluetooth devices between visits (Chrome with `chrome://flags/#enable-web-bluetooth-new-permissions-backend`), the page also reconnects to the last printer when it opens. Elsewhere, choose it once per visit.
 - Saved designs live in **this browser's** local storage. They don't move between browsers and are lost if you clear site data.

@@ -103,6 +103,9 @@ canvas#view { border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.18); cursor
   main { padding: 10px; gap: 10px; }
   .stage { padding: 14px 14px 30px; min-height: 200px; }
   .stage-info-r { display: none; }
+  /* menus open under the whole toolbar instead of under their button, so they can't run off-screen */
+  .toolbar { position: relative; } .menu { position: static; }
+  .menu-pop, .emoji-pop { left: 0; right: 0; width: auto; min-width: 0 !important; }
 }
 kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel-2); }
 </style>
@@ -187,6 +190,18 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
         </div>
         <button class="btn" id="addImage">🖼 Image</button>
         <input type="file" id="imageFile" accept="image/*" class="hidden">
+        <div class="menu">
+          <button class="btn" id="codeBtn">▦ Code ▾</button>
+          <div class="menu-pop" id="codePop">
+            <button data-k="qr"><span>QR code</span><code>link, Wi-Fi, text</code></button>
+            <button data-k="code128"><span>Barcode · Code 128</span><code>letters, digits</code></button>
+            <button data-k="ean13"><span>Barcode · EAN-13</span><code>12–13 digits</code></button>
+          </div>
+        </div>
+        <div class="menu">
+          <button class="btn" id="tplBtn">📋 Templates ▾</button>
+          <div class="menu-pop" id="tplPop" style="min-width:260px"></div>
+        </div>
         <span class="sep"></span>
         <button class="btn" id="frameBtn" title="Draw a border around the label">▢ Frame</button>
         <button class="btn" id="clearBtn">Clear</button>
@@ -220,6 +235,12 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
         <label class="f">Next counter value <span class="muted">({n})</span></label>
         <input type="number" id="counterNext" min="0" value="1">
       </div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="batchBtn" title="Print one label per line of a list">☰ List…</button><span id="batchInfo" class="small muted grow"></span></div>
+      <div id="batchBox" class="hidden">
+        <label class="f">One label per line. <code>{list}</code> is the line, <code>{list:2}</code> its 2nd column (comma or tab separated).</label>
+        <textarea id="batchList" rows="5" spellcheck="false" placeholder="Alice&#10;Bob&#10;Charlie"></textarea>
+        <div class="row small" style="margin-top:6px"><span class="grow muted" id="batchPrev"></span><button class="btn sm" id="batchPrevBtn" title="Preview previous line">◀</button><button class="btn sm" id="batchNextBtn" title="Preview next line">▶</button></div>
+      </div>
       <button class="btn primary big" id="printBtn" style="margin-top:12px">Print</button>
       <div id="printMsg" class="small muted" style="margin-top:6px"></div>
     </div>
@@ -245,16 +266,30 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
           <div class="seg" id="pEmojiMode"><button data-m="threshold">Sharp</button><button data-m="dither">Shaded</button></div>
         </div>
       </div>
+      <div id="propsCode" class="hidden">
+        <textarea id="pCodeData" rows="2" spellcheck="false"></textarea>
+        <div class="row" style="margin-top:8px">
+          <select id="pCodeKind" class="grow"><option value="qr">QR code</option><option value="code128">Code 128</option><option value="ean13">EAN-13</option></select>
+          <select id="pCodeEcl" style="width:auto" title="Error correction: higher survives more damage but needs more modules"><option value="L">L · 7%</option><option value="M">M · 15%</option><option value="Q">Q · 25%</option><option value="H">H · 30%</option></select>
+          <button class="btn sm" id="pCodeHrt" title="Show the text under the bars">123</button>
+        </div>
+        <label class="f">Width <span id="pCodeWVal"></span></label>
+        <input type="range" id="pCodeW" min="20" max="1200">
+        <div id="pCodeHRow"><label class="f">Height <span id="pCodeHVal"></span></label><input type="range" id="pCodeH" min="20" max="400"></div>
+        <div id="pCodeInfo" class="small muted" style="margin-top:8px"></div>
+      </div>
       <div id="propsImage" class="hidden">
         <label class="f" style="margin-top:0">Width <span id="pWidthVal"></span></label>
         <input type="range" id="pWidth" min="8" max="1200">
       </div>
       <div id="propsCommon" class="hidden">
+        <div id="pRenderRow">
         <label class="f">Rendering</label>
         <div class="seg" id="pMode"><button data-m="threshold">Sharp</button><button data-m="dither">Shaded</button></div>
         <div id="pThreshRow">
           <label class="f">Threshold <span id="pThreshVal"></span></label>
           <input type="range" id="pThresh" min="20" max="240">
+        </div>
         </div>
         <div class="row" style="margin-top:12px; flex-wrap:wrap">
           <button class="btn sm" id="pCenterH">↔ Center</button>
@@ -270,13 +305,14 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
 </main>
 <div class="toast" id="toast"></div>
 
+<script src="codes.js?v=__BUILD__"></script>
 <script src="niimbot-ble.js?v=__BUILD__"></script>
 <script>
 "use strict";
 // ---------------------------------------------------------------- constants
 // Bump VERSION (and CHANGELOG.md) with each release. __BUILD__ is replaced with
 // "<commit>-<yyyymmdd>" by the GitHub Pages workflow; it stays as-is when served locally.
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const BUILD = "__BUILD__";
 const DPI = 300, PX_MM = DPI / 25.4;
 let PRINTHEAD_PX = 178;
@@ -297,6 +333,7 @@ const FIELDS = [
   ["Weekday", "{weekday}"], ["Date + 3 days", "{date+3}"], ["Date + 7 days", "{date+7}"],
   ["Date + 30 days", "{date+30}"], ["Month", "{month}"], ["Year", "{year}"],
   ["Counter", "{n}"], ["Counter (001)", "{n:3}"],
+  ["List line", "{list}"], ["List column 2", "{list:2}"],
 ];
 const EMOJI = ("😀 😂 😊 😍 🤩 😎 🤔 😴 🥳 😇 🙂 😉 😅 🤖 👻 💀 👍 👎 👋 🙏 💪 👀 ❤️ 🧡 💛 💚 💙 💜 🖤 ⭐ ✨ ⚡ 🔥 💧 ❄️ ☀️ 🌙 🌈 ☁️ " +
   "🍎 🍌 🍇 🍓 🥕 🌶️ 🧀 🍞 🥚 🍕 🍔 🍪 🍰 ☕ 🍵 🍺 🍷 🥛 🧂 🍯 🥫 🧊 " +
@@ -347,12 +384,20 @@ function fillFields(text, ctx) {
       case "month": return d.toLocaleDateString([], { month: arg === "short" ? "short" : "long" });
       case "year": return String(d.getFullYear());
       case "n": return arg ? pad(ctx.counter, +arg || 1) : String(ctx.counter);
+      case "list": {
+        if (ctx.record == null) return m;              // no list: show the field itself
+        if (!arg) return ctx.record;
+        const cols = ctx.record.split(ctx.record.includes("\t") ? "\t" : ",");
+        return (cols[+arg - 1] ?? "").trim();
+      }
       default: return m;
     }
   });
 }
-const usesCounter = () => design.elements.some(e => e.type === "text" && /\{n(:\w+)?\}/i.test(e.text));
-const usesClock = () => design.elements.some(e => e.type === "text" && /\{(time|date|iso|weekday|day|month|year)/i.test(e.text));
+const elText = e => e.type === "text" ? e.text : e.type === "code" ? e.data : "";
+const usesCounter = () => design.elements.some(e => /\{n(:\w+)?\}/i.test(elText(e)));
+const usesClock = () => design.elements.some(e => /\{(time|date|iso|weekday|day|month|year)/i.test(elText(e)));
+const usesList = () => design.elements.some(e => /\{list(:\d+)?\}/i.test(elText(e)));
 
 // ---------------------------------------------------------------- rendering
 function fontCss(e) {
@@ -383,6 +428,48 @@ function segments(line) {          // [{t, emoji}]
   if (last < line.length) out.push({ t: line.slice(last), emoji: false });
   return out;
 }
+// QR / barcodes: encoded once per (kind, level, data), drawn with whole-dot modules
+const codeCache = new Map();
+function encodeCode(e, ctx) {
+  const data = fillFields(e.data, ctx), key = `${e.kind}|${e.ecl || "M"}|${data}`;
+  if (!codeCache.has(key)) {
+    let r;
+    try { r = e.kind === "qr" ? CODES.qr(data, e.ecl || "M") : e.kind === "ean13" ? CODES.ean13(data) : CODES.code128(data); }
+    catch (err) { r = { error: err.message }; }
+    if (codeCache.size > 300) codeCache.clear();
+    codeCache.set(key, r);
+  }
+  return codeCache.get(key);
+}
+function codeGeom(e, ctx) {                     // module size in dots, drawn area inside the element box
+  const c = encodeCode(e, ctx);
+  if (c.error) return { c };
+  if (e.kind === "qr") {
+    const mod = Math.max(1, Math.floor(Math.min(e.w, e.h) / c.w)), size = mod * c.w;
+    return { c, mod, x: Math.round(e.x + (e.w - size) / 2), y: Math.round(e.y + (e.h - size) / 2), w: size, h: size };
+  }
+  const mod = Math.max(1, Math.floor(e.w / c.bars.length)), bw = mod * c.bars.length;
+  const textH = e.hrt ? Math.max(14, Math.round(e.h * .22)) : 0;
+  return { c, mod, x: Math.round(e.x + (e.w - bw) / 2), y: Math.round(e.y), w: bw, h: Math.max(4, Math.round(e.h - textH)), textH };
+}
+function drawCode(c2, e, ctx) {
+  const g = codeGeom(e, ctx);
+  c2.fillStyle = "#000";
+  if (g.c.error) {                             // crossed box: visible, and print refuses it
+    c2.save(); c2.strokeStyle = "#000"; c2.lineWidth = 3; c2.setLineDash([8, 6]);
+    c2.strokeRect(e.x + 2, e.y + 2, e.w - 4, e.h - 4); c2.beginPath(); c2.moveTo(e.x, e.y); c2.lineTo(e.x + e.w, e.y + e.h); c2.stroke(); c2.restore();
+    return;
+  }
+  if (e.kind === "qr") {
+    for (let y = 0; y < g.c.h; y++) for (let x = 0; x < g.c.w; x++) if (g.c.get(x, y)) c2.fillRect(g.x + x * g.mod, g.y + y * g.mod, g.mod, g.mod);
+    return;
+  }
+  g.c.bars.forEach((b, i) => { if (b) c2.fillRect(g.x + i * g.mod, g.y, g.mod, g.h); });
+  if (e.hrt) {
+    c2.font = `500 ${g.textH}px ${FONTS[0][1]}`; c2.textAlign = "center"; c2.textBaseline = "top";
+    c2.fillText(g.c.text, e.x + e.w / 2, g.y + g.h + 1, e.w);
+  }
+}
 // draw one element in color onto ctx2d (label px space); part: "all" | "text" | "emoji"
 function drawElement(c, e, ctx, part = "all") {
   if (e.type === "text") {
@@ -398,7 +485,7 @@ function drawElement(c, e, ctx, part = "all") {
   } else if (e.type === "image") {
     const img = images.get(e.id);
     if (img && img.complete) c.drawImage(img, e.x, e.y, e.w, e.h);
-  }
+  } else if (e.type === "code") drawCode(c, e, ctx);
 }
 // rasterize the whole design to a 1-bit mask (1 = black)
 function rasterize(ctx) {
@@ -463,7 +550,10 @@ function maskToCanvas({ mask, W, H }) {
 // ---------------------------------------------------------------- view canvas
 const viewCv = $("view"), vctx = viewCv.getContext("2d");
 let scale = 1, guides = [];
-function renderCtx() { return { now: new Date(), counter: +$("counterNext").value || 0 }; }
+function renderCtx(record) {
+  const lines = batchLines();
+  return { now: new Date(), counter: +$("counterNext").value || 0, record: record !== undefined ? record : lines.length ? lines[Math.min(batchIdx, lines.length - 1)] : null };
+}
 function fitView() {
   const [W, H] = labelPX(), st = $("stage");
   const availW = st.clientWidth - 48, availH = st.clientHeight - 60;
@@ -512,6 +602,7 @@ function render() {
   const [lm, wm] = labelMM();
   $("stageInfo").textContent = `${+lm.toFixed(1)} × ${+wm.toFixed(1)} mm · ${W} × ${H} px @ ${DPI} dpi` + (H > PRINTHEAD_PX ? ` · ⚠ wider than printhead (${(PRINTHEAD_PX / PX_MM).toFixed(1)} mm)` : "");
   $("counterRow").classList.toggle("hidden", !usesCounter());
+  if (typeof syncBatch === "function" && document.getElementById("batchInfo")) syncBatch();
 }
 
 // ---------------------------------------------------------------- selection & props
@@ -522,9 +613,12 @@ function syncProps() {
   $("propsNone").classList.toggle("hidden", !!e);
   $("propsText").classList.toggle("hidden", !e || e.type !== "text");
   $("propsImage").classList.toggle("hidden", !e || e.type !== "image");
+  $("propsCode").classList.toggle("hidden", !e || e.type !== "code");
   $("propsCommon").classList.toggle("hidden", !e);
-  $("propsType").textContent = e ? (e.type === "text" ? "Text" : "Image") : "";
+  $("pRenderRow").classList.toggle("hidden", !e || e.type === "code");
+  $("propsType").textContent = e ? ({ text: "Text", image: "Image", code: e.kind === "qr" ? "QR code" : "Barcode" })[e.type] : "";
   if (!e) return;
+  if (e.type === "code") syncCodeProps(e);
   if (e.type === "text") {
     if (document.activeElement !== $("pText")) $("pText").value = e.text;
     $("pFont").value = e.font; $("pSize").value = e.size; $("pSizeVal").textContent = `${Math.round(e.size)} px · ${(e.size / PX_MM).toFixed(1)} mm`;
@@ -532,7 +626,7 @@ function syncProps() {
     [...$("pAlign").children].forEach(b => b.classList.toggle("on", b.dataset.a === e.align));
     $("pEmojiRow").classList.toggle("hidden", !hasEmoji(e.text));
     [...$("pEmojiMode").children].forEach(b => b.classList.toggle("on", b.dataset.m === (e.emojiMode || "dither")));
-  } else {
+  } else if (e.type === "image") {
     $("pWidth").value = e.w; $("pWidthVal").textContent = `${(e.w / PX_MM).toFixed(1)} mm`;
   }
   [...$("pMode").children].forEach(b => b.classList.toggle("on", b.dataset.m === e.mode));
@@ -540,6 +634,35 @@ function syncProps() {
   $("pThresh").value = e.threshold ?? 128; $("pThreshVal").textContent = e.threshold ?? 128;
   $("pInvert").classList.toggle("on", !!e.invert);
 }
+function syncCodeProps(e) {
+  if (document.activeElement !== $("pCodeData")) $("pCodeData").value = e.data;
+  const qr = e.kind === "qr", g = codeGeom(e, renderCtx());
+  $("pCodeKind").value = e.kind; $("pCodeEcl").value = e.ecl || "M";
+  $("pCodeEcl").classList.toggle("hidden", !qr); $("pCodeHrt").classList.toggle("hidden", qr); $("pCodeHrt").classList.toggle("on", !!e.hrt);
+  $("pCodeHRow").classList.toggle("hidden", qr);
+  $("pCodeW").value = e.w; $("pCodeWVal").textContent = `${(e.w / PX_MM).toFixed(1)} mm`;
+  $("pCodeH").value = e.h; $("pCodeHVal").textContent = `${(e.h / PX_MM).toFixed(1)} mm`;
+  const info = $("pCodeInfo");
+  if (g.c.error) { info.className = "err"; info.textContent = g.c.error; return; }
+  const min = qr ? 3 : 2, dots = `1 module = ${g.mod} dot${g.mod > 1 ? "s" : ""} (${(g.mod / PX_MM).toFixed(2)} mm)`;
+  const what = qr ? `${g.c.w}×${g.c.w} modules, version ${g.c.version}` : `${g.c.bars.length} modules`;
+  const small = g.mod < min || (!qr ? g.w > e.w + 1 : g.w > Math.min(e.w, e.h) + 1);
+  info.className = small ? "warn" : "small muted";
+  info.textContent = `${what} · ${dots}` + (small ? ` · ⚠ too small to scan reliably: make it bigger${qr ? ", use level L" : ""} or shorten the data` : "");
+}
+let codeTimer;
+$("pCodeData").addEventListener("input", ev => { const e = selected(); if (!e) return; e.data = ev.target.value; store.set("current", design); syncProps(); render(); clearTimeout(codeTimer); codeTimer = setTimeout(snapshot, 600); });
+$("pCodeKind").addEventListener("change", ev => update(e => {
+  e.kind = ev.target.value;
+  if (e.kind === "qr") e.w = e.h = Math.min(e.w, e.h);
+  else { const c = encodeCode(e, renderCtx()); if (!c.error) e.w = Math.max(e.w, c.bars.length * 3); e.w = Math.min(e.w, labelPX()[0] - 8); }
+}));
+$("pCodeEcl").addEventListener("change", ev => update(e => e.ecl = ev.target.value));
+$("pCodeHrt").onclick = () => update(e => e.hrt = !e.hrt);
+$("pCodeW").addEventListener("input", ev => { const e = selected(); if (!e) return; e.w = +ev.target.value; if (e.kind === "qr") e.h = e.w; syncProps(); render(); });
+$("pCodeW").addEventListener("change", () => changed());
+$("pCodeH").addEventListener("input", ev => { const e = selected(); if (!e) return; e.h = +ev.target.value; syncProps(); render(); });
+$("pCodeH").addEventListener("change", () => changed());
 function changed(pushHist = true) {
   if (pushHist) snapshot();
   store.set("current", design);
@@ -645,18 +768,96 @@ FIELDS.forEach(([name, tok]) => {
   b.onmousedown = ev => ev.preventDefault();       // keep textarea focus/cursor
   b.onclick = () => {
     const e = selected();
-    if (e && e.type === "text") insertAtCursor(tok); else addText(tok);
+    if (e && (e.type === "text" || e.type === "code")) insertAtCursor(tok); else addText(tok);
     closeMenus();
   };
   $("fieldsPop").appendChild(b);
 });
 function insertAtCursor(s) {
-  const ta = $("pText"), e = selected(); if (!e) return;
+  const e = selected(); if (!e) return;
+  const ta = e.type === "code" ? $("pCodeData") : $("pText"), key = e.type === "code" ? "data" : "text";
   const st = document.activeElement === ta ? ta.selectionStart : ta.value.length, en = document.activeElement === ta ? ta.selectionEnd : ta.value.length;
-  e.text = e.text.slice(0, st) + s + e.text.slice(en);
-  ta.value = e.text; ta.focus(); ta.selectionStart = ta.selectionEnd = st + s.length;
+  e[key] = e[key].slice(0, st) + s + e[key].slice(en);
+  ta.value = e[key]; ta.focus(); ta.selectionStart = ta.selectionEnd = st + s.length;
   changed();
 }
+// codes
+function addCode(kind) {
+  const [W, H] = labelPX(), m = mm2px(1);
+  const e = { id: uid(), type: "code", kind, data: { qr: "https://example.com", code128: "ABC-123", ean13: "590123412345" }[kind],
+              ecl: "M", hrt: true, mode: "threshold", threshold: 128, invert: false };
+  if (kind === "qr") e.w = e.h = H - 2 * m;
+  else { e.h = H - 2 * m; e.w = Math.min(W - 2 * m, encodeCode(e, renderCtx()).bars.length * 3); }
+  e.x = (W - e.w) / 2; e.y = (H - e.h) / 2;
+  design.elements.push(e); selectedId = e.id; changed();
+  $("pCodeData").focus(); $("pCodeData").select();
+}
+$("codePop").onclick = ev => { const k = ev.target.closest("button")?.dataset.k; if (k) { addCode(k); closeMenus(); } };
+$("codeBtn").onclick = ev => { ev.stopPropagation(); toggleMenu($("codePop")); };
+
+// templates: built for the current label size; boxes are [x, y, w, h] in px
+function tText(text, [bx, by, bw, bh], o = {}) {
+  const e = { id: uid(), type: "text", text, x: 0, y: 0, size: 10, font: 0, bold: true, italic: false, align: "center", mode: "threshold", threshold: 128, invert: false, ...o };
+  const ctx = renderCtx();
+  let lo = 6, hi = 600;
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); e.size = mid; const L = textLayout(e, ctx); if (L.w <= bw && L.h <= bh) lo = mid; else hi = mid - 1; }
+  e.size = lo;
+  e.x = e.align === "left" ? bx : e.align === "right" ? bx + bw : bx + bw / 2;
+  e.y = by + (bh - textLayout(e, ctx).h) / 2;
+  return e;
+}
+function tCode(kind, data, [bx, by, bw, bh], o = {}) {
+  const e = { id: uid(), type: "code", kind, data, ecl: "M", hrt: true, mode: "threshold", threshold: 128, invert: false, x: bx, y: by, w: bw, h: bh, ...o };
+  if (kind === "qr") { const sq = Math.min(bw, bh); Object.assign(e, { w: sq, h: sq, x: bx + (bw - sq) / 2, y: by + (bh - sq) / 2 }); }
+  return e;
+}
+const TEMPLATES = [
+  { name: "Name tag", hint: "big text", build: (W, H, m) => [tText("Your name", [m, m, W - 2 * m, H - 2 * m])] },
+  { name: "Food · use by", hint: "{date+3}", build: (W, H, m) => {
+    const x0 = H - m, cw = W - x0 - m, ih = H - 2 * m;
+    return [tText("🍲", [m, m, ih, ih], { bold: false, emojiMode: "dither" }),
+            tText("Leftovers", [x0, m, cw, ih * .55], { align: "left" }),
+            tText("Use by {date+3}", [x0, m + ih * .55, cw, ih * .45], { align: "left", bold: false })];
+  } },
+  { name: "Storage box", hint: "emoji + text", build: (W, H, m) => [tText("📦 Cables & chargers", [m, m, W - 2 * m, H - 2 * m])] },
+  { name: "Cable flag", hint: "text on both halves", build: (W, H, m) => [
+    tText("Router", [m, m, W / 2 - 2 * m, H - 2 * m]), tText("Router", [W / 2 + m, m, W / 2 - 2 * m, H - 2 * m])] },
+  { name: "Wi-Fi QR", hint: "scan to join", build: (W, H, m) => {
+    const q = H - 2 * m, x0 = m + q + m * 2, cw = W - x0 - m;
+    return [tCode("qr", "WIFI:T:WPA;S:MyNetwork;P:password;;", [m, m, q, q]),
+            tText("Wi-Fi", [x0, m, cw, q * .5], { align: "left" }),
+            tText("MyNetwork", [x0, m + q * .5, cw, q * .5], { align: "left", bold: false })];
+  } },
+  { name: "Link QR", hint: "URL + caption", build: (W, H, m) => {
+    const q = H - 2 * m, x0 = m + q + m * 2;
+    return [tCode("qr", "https://example.com", [m, m, q, q]), tText("Scan me", [x0, m, W - x0 - m, q], { align: "left" })];
+  } },
+  { name: "Asset tag", hint: "barcode {n:4}", build: (W, H, m) => {
+    const bw = Math.round((W - 2 * m) * .58);
+    return [tCode("code128", "{n:4}", [m, m, bw, H - 2 * m]), tText("Asset\n#{n:4}", [m * 3 + bw, m, W - bw - 4 * m, H - 2 * m], { align: "left" })];
+  } },
+  { name: "Date stamp", hint: "{weekday} {date}", build: (W, H, m) => {
+    const ih = H - 2 * m;
+    return [tText("{weekday}", [m, m, W - 2 * m, ih * .4], { bold: false }), tText("{date}", [m, m + ih * .4, W - 2 * m, ih * .6])];
+  } },
+  { name: "Return address", hint: "two lines", build: (W, H, m) => [tText("Name Surname\nStreet 1, 12345 City", [m * 2, m, W - 4 * m, H - 2 * m], { align: "left", bold: false })] },
+  { name: "Names from a list", hint: "{list}", list: "Alice\nBob\nCharlie", build: (W, H, m) => [tText("{list}", [m, m, W - 2 * m, H - 2 * m])] },
+];
+TEMPLATES.forEach(t => {
+  const b = document.createElement("button");
+  b.innerHTML = `<span></span><code></code>`; b.firstChild.textContent = t.name; b.lastChild.textContent = t.hint;
+  b.onclick = () => {
+    closeMenus();
+    if (design.elements.length && !confirm(`Replace the current label with “${t.name}”?`)) return;
+    const [W, H] = labelPX();
+    if (t.list) { if (!$("batchList").value.trim()) { $("batchList").value = t.list; saveBatch(); } $("batchBox").classList.remove("hidden"); }
+    design.elements = t.build(W, H, mm2px(1)); design.frame = false; selectedId = null;
+    changed(); syncSize(); toast(`Template “${t.name}”: edit the texts to suit`);
+  };
+  $("tplPop").appendChild(b);
+});
+$("tplBtn").onclick = ev => { ev.stopPropagation(); toggleMenu($("tplPop")); };
+
 function closeMenus() { document.querySelectorAll(".menu-pop").forEach(p => p.classList.remove("open")); }
 function toggleMenu(pop) { const open = pop.classList.contains("open"); closeMenus(); if (!open) pop.classList.add("open"); }
 $("emojiBtn").onclick = ev => { ev.stopPropagation(); toggleMenu($("emojiPop")); $("emojiInput").focus(); };
@@ -718,12 +919,12 @@ viewCv.addEventListener("pointermove", ev => {
   } else {
     const k = Math.max(.05, Math.max((x - drag.b.x) / drag.b.w, (y - drag.b.y) / drag.b.h));
     if (e.type === "text") e.size = Math.max(6, drag.size * k);
-    else { e.w = Math.max(4, drag.w * k); e.h = Math.max(4, drag.h * k); }
+    else { e.w = Math.max(4, drag.w * k); e.h = Math.max(4, drag.h * k); if (e.type === "code" && e.kind === "qr") e.h = e.w; }
   }
   syncProps(); render();
 });
 viewCv.addEventListener("pointerup", () => { if (drag) { guides = []; changed(); drag = null; } });
-viewCv.addEventListener("dblclick", () => { if (selected()?.type === "text") { $("pText").focus(); $("pText").select(); } });
+viewCv.addEventListener("dblclick", () => { const t = selected()?.type, ta = t === "text" ? $("pText") : t === "code" ? $("pCodeData") : null; if (ta) { ta.focus(); ta.select(); } });
 
 function isTyping() { const a = document.activeElement; return a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && a.type !== "range") || a.isContentEditable); }
 document.addEventListener("keydown", ev => {
@@ -736,6 +937,24 @@ document.addEventListener("keydown", ev => {
   const step = ev.shiftKey ? 10 : 1, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
   if (d && selected()) { ev.preventDefault(); update(e => { e.x += d[0]; e.y += d[1]; }); }
 });
+
+// ---------------------------------------------------------------- batch list
+let batchIdx = 0;
+function batchLines() { const ta = document.getElementById("batchList"); return ta ? ta.value.split("\n").map(l => l.replace(/\r$/, "")).filter(l => l.trim()) : []; }
+function syncBatch() {
+  const n = batchLines().length, used = usesList();
+  if (batchIdx >= n) batchIdx = Math.max(0, n - 1);
+  $("batchInfo").textContent = used ? (n ? `${n} label${n > 1 ? "s" : ""} from the list` : "⚠ the list is empty") : n ? "list not used: add {list} to a text" : "";
+  $("batchInfo").className = "small grow " + (used && !n ? "warn" : "muted");
+  $("batchInfo").style.marginTop = "0";
+  $("batchPrev").textContent = n ? `Previewing line ${batchIdx + 1} of ${n}` : "";
+  $("batchBtn").classList.toggle("on", !$("batchBox").classList.contains("hidden"));
+}
+function saveBatch() { store.set("batch", $("batchList").value); syncBatch(); render(); }
+$("batchBtn").onclick = () => { $("batchBox").classList.toggle("hidden"); syncBatch(); if (!$("batchBox").classList.contains("hidden")) $("batchList").focus(); };
+$("batchList").addEventListener("input", saveBatch);
+$("batchPrevBtn").onclick = () => { batchIdx = Math.max(0, batchIdx - 1); syncBatch(); render(); };
+$("batchNextBtn").onclick = () => { batchIdx = Math.min(batchLines().length - 1, batchIdx + 1); syncBatch(); render(); };
 
 // ---------------------------------------------------------------- saved designs
 function designs() { return store.get("designs", {}); }
@@ -792,7 +1011,28 @@ async function bleRefresh(full) {
   bleState.error = null;
   applyStatus(bleStatus());
 }
-ble.ondisconnect = () => { if (mode === "ble") { applyStatus(bleStatus()); toast("Printer disconnected"); } };
+// Reconnecting: within a visit the chosen printer is kept, so Connect / Print reconnect without the
+// picker. Across visits, browsers that remember devices (getDevices) reconnect on load.
+let userDisconnect = false, reconnecting = false;
+async function quietReconnect(waitMs) {
+  if (reconnecting || ble.connected || !ble.device || mode !== "ble") return;
+  reconnecting = true;
+  $("connText").textContent = `Looking for ${ble.name || "printer"}…`;
+  try {
+    if (await ble.waitForAdvert(waitMs) && mode === "ble" && !ble.connected && !userDisconnect) {
+      await ble.connect({ pick: false }); await bleRefresh(true); syncMode(); toast(`Reconnected to ${ble.name}`);
+    }
+  } catch { /* still off or out of range: Connect / Print will retry */ }
+  reconnecting = false;
+  applyStatus(bleStatus());
+}
+ble.ondisconnect = () => {
+  if (mode !== "ble") return;
+  applyStatus(bleStatus());
+  if (userDisconnect) return;
+  toast("Printer disconnected, will reconnect when it's back");
+  setTimeout(() => quietReconnect(60000), 2000);
+};
 
 function syncMode() {
   const both = bleOK && serverOK;
@@ -813,12 +1053,12 @@ function syncMode() {
 async function setMode(m) {
   if (m === mode) return;
   try {
-    if (mode === "ble") ble.disconnect();
+    if (mode === "ble") { userDisconnect = true; ble.disconnect(); }
     if (mode === "server" && status.connected) await api("/api/disconnect", {});   // free the printer for this browser
   } catch { /* ignore */ }
   mode = m; store.set("mode", m);
   syncMode();
-  if (m === "ble") applyStatus(bleStatus()); else api("/api/status").catch(() => {});
+  if (m === "ble") { userDisconnect = false; applyStatus(bleStatus()); } else api("/api/status").catch(() => {});
 }
 $("modeSeg").onclick = ev => { const m = ev.target.closest("button")?.dataset.m; if (m) setMode(m); };
 
@@ -828,7 +1068,7 @@ function applyStatus(s) {
   if (s.model) PRINTHEAD_PX = s.model.printhead_px;
   $("connDot").className = "dot " + (s.busy ? "busy" : s.connected ? "ok" : s.error ? "err" : "");
   $("connText").textContent = s.busy ? "Printing…" : s.connected ? (s.info?.serial ? `Connected · ${s.info.serial}` : "Connected") : "Not connected";
-  $("connectBtn").textContent = s.connected ? "Disconnect" : "Connect";
+  $("connectBtn").textContent = s.connected ? "Disconnect" : mode === "ble" && ble.device ? "Reconnect" : "Connect";
   $("connectBtn").classList.toggle("primary", !s.connected);
   $("refreshBtn").classList.toggle("hidden", !s.connected);
   $("printerInfo").classList.toggle("hidden", !s.connected || !s.info);
@@ -853,14 +1093,16 @@ function applyStatus(s) {
     $("lWarn").textContent = "⚠ This label isn't listed as compatible with the D11_H.";
   }
   if (JSON.stringify(status.label) !== prevLabel) { buildSizeSel(); if (design.size === "auto") fitView(); }
-  $("printBtn").disabled = !!s.busy;
+  $("printBtn").disabled = !!s.busy && !printing;
 }
 const bleErr = e => e.name === "NotFoundError" ? "No printer chosen" : (e.message || String(e));
 async function bleConnect(pick) {
   const b = $("connectBtn"); b.disabled = true; b.textContent = "Connecting…";
   try {
-    if (pick && ble.connected) ble.disconnect();
+    if (pick && ble.connected) { userDisconnect = true; ble.disconnect(); }   // switching printers: don't auto-reconnect the old one
     await ble.connect({ pick: pick || !ble.device });   // picker opens synchronously inside the click
+    userDisconnect = false;
+    store.set("bleDevice", ble.device.id);
     await bleRefresh(true);
     syncMode();
     toast("Connected");
@@ -884,7 +1126,7 @@ $("scanBtn").onclick = async () => {
 };
 $("connectBtn").onclick = async () => {
   if (mode === "ble") {
-    if (ble.connected) { ble.disconnect(); applyStatus(bleStatus()); toast("Disconnected"); return; }
+    if (ble.connected) { userDisconnect = true; ble.disconnect(); applyStatus(bleStatus()); toast("Disconnected"); return; }
     return bleConnect(false);
   }
   const b = $("connectBtn"); b.disabled = true;
@@ -912,33 +1154,57 @@ async function sendToPrinter(r, copies, density) {
   }
 }
 
-let printing = false;
+let printing = false, stopRequested = false;
 async function doPrint() {
   if (printing) return;
+  if (mode === "ble" && !ble.connected && ble.device && !printing) {      // dropped: reconnect first
+    $("printMsg").textContent = "Reconnecting…";
+    try { await ble.connect({ pick: false }); await bleRefresh(true); } catch (e) { $("printMsg").textContent = ""; toast("Couldn't reconnect: " + bleErr(e)); return; }
+  }
   if (!status.connected) { toast("Connect a printer first"); return; }
   if (!design.elements.length && !design.frame) { toast("The label is empty"); return; }
   const [, H] = labelPX();
   if (H > PRINTHEAD_PX) { toast(`Label is wider than the printhead (${(PRINTHEAD_PX / PX_MM).toFixed(1)} mm)`); return; }
-  printing = true; $("printBtn").disabled = true;
-  if (mode === "ble") applyStatus(bleStatus());
+  const lines = batchLines(), useList = usesList();
+  if (useList && !lines.length) { toast("The design uses {list}, but the list is empty"); $("batchBox").classList.remove("hidden"); syncBatch(); return; }
+  const records = useList ? lines : [undefined];
   const copies = Math.max(1, +$("copies").value || 1), density = +$("density").value;
   const perCopy = usesCounter();                  // each copy differs -> separate jobs
+  for (const rec of records) {                    // refuse broken codes before printing anything
+    const ctx = renderCtx(rec), bad = design.elements.find(e => e.type === "code" && encodeCode(e, ctx).error);
+    if (bad) { select(bad.id); toast(`Fix the ${bad.kind === "qr" ? "QR code" : "barcode"}: ${encodeCode(bad, ctx).error}`); return; }
+  }
+  const total = records.length * (perCopy ? copies : 1);
+  printing = true; stopRequested = false;
+  const pb = $("printBtn");
+  if (total > 1) { pb.textContent = "Stop"; pb.classList.remove("primary"); pb.classList.add("danger"); } else pb.disabled = true;
+  if (mode === "ble") applyStatus(bleStatus());
+  let done = 0;
   try {
-    const jobs = perCopy ? copies : 1;
-    for (let i = 0; i < jobs; i++) {
-      $("printMsg").textContent = jobs > 1 ? `Printing ${i + 1} of ${jobs}…` : "Printing…";
-      const ctx = renderCtx();
-      await sendToPrinter(rasterize(ctx), perCopy ? 1 : copies, density);
-      if (perCopy) { $("counterNext").value = ctx.counter + 1; store.set("counter", ctx.counter + 1); }
+    for (const rec of records) {
+      for (let c = 0; c < (perCopy ? copies : 1); c++) {
+        if (stopRequested) throw new Error("stopped");
+        $("printMsg").textContent = total > 1 ? `Printing ${done + 1} of ${total}…` : "Printing…";
+        if (useList) { batchIdx = records.indexOf(rec); syncBatch(); render(); }
+        const ctx = renderCtx(rec);
+        await sendToPrinter(rasterize(ctx), perCopy ? 1 : copies, density);
+        done++;
+        if (perCopy) { $("counterNext").value = ctx.counter + 1; store.set("counter", ctx.counter + 1); }
+      }
     }
-    $("printMsg").textContent = `Printed ${copies} label${copies > 1 ? "s" : ""} at ${new Date().toLocaleTimeString()}`;
+    const labels = records.length * copies;
+    $("printMsg").textContent = `Printed ${labels} label${labels > 1 ? "s" : ""} at ${new Date().toLocaleTimeString()}`;
     toast("Printed ✓");
-  } catch (e) { $("printMsg").textContent = ""; toast("Print failed: " + e.message); }
-  printing = false; $("printBtn").disabled = false;
+  } catch (e) {
+    $("printMsg").textContent = e.message === "stopped" ? `Stopped after ${done} of ${total}` : "";
+    toast(e.message === "stopped" ? "Stopped" : "Print failed: " + e.message);
+  }
+  printing = false;
+  pb.textContent = "Print"; pb.classList.add("primary"); pb.classList.remove("danger"); pb.disabled = false;
   if (mode === "ble") applyStatus(bleStatus());
   render();
 }
-$("printBtn").onclick = doPrint;
+$("printBtn").onclick = () => { if (printing) { stopRequested = true; $("printBtn").textContent = "Stopping…"; } else doPrint(); };
 
 // ---------------------------------------------------------------- misc
 let toastTimer;
@@ -947,6 +1213,7 @@ function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add
 FONTS.forEach(([n], i) => $("pFont").insertAdjacentHTML("beforeend", `<option value="${i}">${n}</option>`));
 $("density").value = store.get("density", 3); $("densityVal").textContent = $("density").value;
 $("counterNext").value = store.get("counter", 1);
+$("batchList").value = store.get("batch", "");
 $("counterNext").addEventListener("change", ev => { store.set("counter", +ev.target.value); render(); });
 const lastPrinter = store.get("printer", "");
 if (lastPrinter) $("printerSel").insertAdjacentHTML("beforeend", `<option value="${lastPrinter}" selected>${lastPrinter}</option>`);
@@ -976,6 +1243,10 @@ document.fonts?.ready.then(fitView);
   mode = avail.includes(saved) ? saved : avail.includes("server") ? "server" : avail[0] || null;
   syncMode();
   if (mode === "server") api("/api/status").catch(() => {}); else applyStatus(bleStatus());
+  if (mode === "ble") {                          // printer picked on an earlier visit?
+    const d = await NIIMBOT.Printer.remembered(store.get("bleDevice", null));
+    if (d && !ble.device) { ble.use(d); applyStatus(bleStatus()); quietReconnect(15000); }
+  }
 })();
 </script>
 </body>

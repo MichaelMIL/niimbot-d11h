@@ -2,6 +2,13 @@
 
 Versions of Label Studio (the web tool). The number is shown next to the title on the page. On GitHub Pages it is followed by the build (commit and date) in the tooltip.
 
+## 1.3.0 (2026-11-28)
+
+- **QR codes and barcodes**: QR (levels L/M/Q/H, any text), Code 128 and EAN-13 elements, drawn in whole printer dots, with a module-size readout and a warning when too small to scan. Fields work inside codes. Encoders in `static/codes.js`, verified with the zxing reader.
+- **Templates**: name tag, food use-by, storage box, cable flag, Wi-Fi QR, link QR, asset tag, date stamp, return address, names from a list.
+- **Batch printing**: one label per line of a list, with `{list}` / `{list:N}` fields for columns, a preview stepper and a Stop button.
+- **Reconnecting** (Direct Bluetooth): Reconnect and Print reuse the chosen printer without the dialog, a dropped printer reconnects when it's back, and browsers that remember devices reconnect on page load.
+
 ## 1.2.0 (2026-11-28)
 
 - Version number in the header, with the build stamp (commit and date) as a tooltip, linking here.

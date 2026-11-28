@@ -138,6 +138,7 @@ const NIIMBOT = (() => {
       // ~10 ms per row. Override with ?delay=<ms> in the page URL.
       this.packetDelay = 10;
       this.ondisconnect = null;
+      this._listened = new WeakSet();
       this._onValue = ev => {
         const v = ev.target.value;
         for (const p of this.reader.feed(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) this._onPacket(p);
@@ -156,7 +157,7 @@ const NIIMBOT = (() => {
           filters: [{ services: [SERVICE] }, ...NAME_PREFIXES.map(namePrefix => ({ namePrefix }))],
           optionalServices: [SERVICE],
         });
-        this.device.addEventListener("gattserverdisconnected", () => { this.char = null; this.ondisconnect && this.ondisconnect(); });
+        this._listen(this.device);
       }
       let lastErr;
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -176,6 +177,36 @@ const NIIMBOT = (() => {
       this.char.addEventListener("characteristicvaluechanged", this._onValue);
       await this.char.startNotifications();
       await this.request(CMD.CONNECT, [1], { prefix: [0x03] });
+    }
+
+    _listen(d) {
+      if (this._listened.has(d)) return;
+      this._listened.add(d);
+      d.addEventListener("gattserverdisconnected", () => { this.char = null; this.ondisconnect && this.ondisconnect(); });
+    }
+
+    // A printer chosen on an earlier visit, if the browser remembers it (navigator.bluetooth.getDevices:
+    // Chrome with "Web Bluetooth new permissions backend"; elsewhere this returns null).
+    static async remembered(id) {
+      if (!id || !navigator.bluetooth || !navigator.bluetooth.getDevices) return null;
+      try { return (await navigator.bluetooth.getDevices()).find(d => d.id === id) || null; } catch { return null; }
+    }
+
+    use(device) { this.device = device; this._listen(device); }
+
+    // Resolves true once the printer advertises (switched on, in range), false on timeout.
+    // Without watchAdvertisements support it resolves true at once, so callers just try to connect.
+    async waitForAdvert(timeout = 10000) {
+      const d = this.device;
+      if (!d || !d.watchAdvertisements) return true;
+      const ctl = new AbortController();
+      try {
+        return await new Promise(resolve => {
+          const t = setTimeout(() => resolve(false), timeout);
+          d.addEventListener("advertisementreceived", () => { clearTimeout(t); resolve(true); }, { once: true });
+          d.watchAdvertisements({ signal: ctl.signal }).catch(() => { clearTimeout(t); resolve(true); });
+        });
+      } finally { ctl.abort(); }
     }
 
     disconnect() {
