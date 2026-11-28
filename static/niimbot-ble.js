@@ -132,6 +132,11 @@ const NIIMBOT = (() => {
       this.device = null; this.char = null; this.reader = new Reader();
       this.waiters = []; this.chain = Promise.resolve();
       this.withoutResponse = true;
+      // Pause between row packets. Writes without response return immediately (Android
+      // especially), and the printer silently drops rows it gets too fast: the label then
+      // prints only its first part (the right-hand end). niimbot.py effectively spends
+      // ~10 ms per row. Override with ?delay=<ms> in the page URL.
+      this.packetDelay = 10;
       this.ondisconnect = null;
       this._onValue = ev => {
         const v = ev.target.value;
@@ -254,7 +259,7 @@ const NIIMBOT = (() => {
           const pkts = [...imagePackets(mask, W, H)];
           for (let i = 0; i < pkts.length; i++) {
             await this._write(pkts[i]);
-            if (i % 8 === 7) await sleep(5);
+            await sleep(this.packetDelay);
             if (onProgress && i % 20 === 0) onProgress(i / pkts.length);
           }
           await ok(CMD.PAGE_END, [1]);

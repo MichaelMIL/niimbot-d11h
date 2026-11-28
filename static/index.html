@@ -755,6 +755,7 @@ $("saveDesign").onclick = () => {
 //   "server" - webui.py on a computer connects, the page talks to it over HTTP
 const MODEL = { dpi: DPI, printhead_px: 178, default_label_mm: [40, 12] };
 const ble = new NIIMBOT.Printer();
+{ const d = +new URLSearchParams(location.search).get("delay"); if (d >= 0 && d <= 200 && location.search.includes("delay=")) ble.packetDelay = d; }
 const bleOK = NIIMBOT.Printer.supported();
 let serverOK = false, mode = null;
 let bleState = { info: null, label: null, error: null };
