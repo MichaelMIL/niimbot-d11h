@@ -24,6 +24,8 @@ body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -app
 button, input, select, textarea { font: inherit; color: inherit; }
 header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
 header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+.ver { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; text-decoration: none; }
+.ver:hover { color: var(--accent); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); } .dot.err { background: var(--danger); }
@@ -108,6 +110,7 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
 <body>
 <header>
   <h1>🏷️ Label Studio</h1>
+  <a class="ver" id="ver" href="https://github.com/MichaelMIL/niimbot-d11h/blob/main/CHANGELOG.md" target="_blank" rel="noopener"></a>
   <span class="pill" id="connPill"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></span>
   <div class="spacer"></div>
   <span class="small muted kbd-hint"><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Del</kbd> remove · <kbd>Ctrl</kbd>+<kbd>P</kbd> print</span>
@@ -267,10 +270,14 @@ kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid va
 </main>
 <div class="toast" id="toast"></div>
 
-<script src="niimbot-ble.js"></script>
+<script src="niimbot-ble.js?v=__BUILD__"></script>
 <script>
 "use strict";
 // ---------------------------------------------------------------- constants
+// Bump VERSION (and CHANGELOG.md) with each release. __BUILD__ is replaced with
+// "<commit>-<yyyymmdd>" by the GitHub Pages workflow; it stays as-is when served locally.
+const VERSION = "1.2.0";
+const BUILD = "__BUILD__";
 const DPI = 300, PX_MM = DPI / 25.4;
 let PRINTHEAD_PX = 178;
 const mm2px = mm => Math.round(mm * PX_MM);
@@ -953,6 +960,9 @@ setInterval(() => {
   else if (mode === "ble" && ble.connected && pollN % 3 === 0) bleRefresh(false).catch(() => {});
 }, 5000);
 
+$("ver").textContent = "v" + VERSION;
+$("ver").title = (BUILD.startsWith("__") ? "local build" : "build " + BUILD) + " · changelog";
+console.info(`Label Studio v${VERSION} (${BUILD.startsWith("__") ? "local" : BUILD})`);
 loadImages(); snapshot(); syncSize(); syncProps(); renderDesigns();
 document.fonts?.ready.then(fitView);
 (async () => {                                   // is webui.py serving this page?

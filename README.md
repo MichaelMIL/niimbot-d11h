@@ -79,6 +79,7 @@ ble_printer/
 ├── static/niimbot-ble.js  # Web Bluetooth driver (direct mode, GitHub Pages)
 ├── .github/workflows/pages.yml  # publishes static/ + docs/ to GitHub Pages
 ├── requirements.txt    # bleak, pillow
+├── CHANGELOG.md        # web tool versions (shown on the page)
 └── docs/
     ├── protocol.md         # reverse engineering + protocol reference
     ├── python-library.md   # library & CLI guide
